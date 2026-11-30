@@ -199,6 +199,7 @@ async def upload_excel(
     period_label: str = Form(default=""),
     start_date: str = Form(default=""),
     end_date: str = Form(default=""),
+    report_type: str = Form(default=""),
 ) -> Dict[str, Any]:
     """Parse ANY uploaded Excel/CSV report (.xlsx, .xlsm, .xls, .csv):
     1. Category Outlet Reports (SUMMARY + per-item sheets)
@@ -368,7 +369,8 @@ async def upload_excel(
     # --- Path 2: Universal POS / Purchase / Sales Matrix or Flat Tabular via ParserManager ---
     detected_start = start_date
     detected_end = end_date
-    detected_report_type = _detect_report_type(filename)
+    rt_override = report_type.strip().lower()
+    detected_report_type = rt_override if rt_override in ("sales", "purchase") else _detect_report_type(filename)
 
     if not outlet_order:
         try:

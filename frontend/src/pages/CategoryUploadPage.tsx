@@ -52,17 +52,97 @@ export const CategoryUploadPage: React.FC = () => {
   // ── Merged data across ALL datasets ──────────────────────────────────────
   const mergedData = useMemo(() => {
     if (datasets.length === 0) return null;
-    // Collect all outlets across all datasets, merge items by canonical outlet key
+    // Collect all outlets across all datasets, merge items by canonical outlet key + item name
     const outletMap = new Map<string, OutletData>();
     for (const ds of datasets) {
-      for (const o of ds.outlets) {
+      const dsOutlets: OutletData[] =
+        ds.outlets && ds.outlets.length > 0
+          ? ds.outlets
+          : (ds.raw_sheets || []).flatMap((sheet) => {
+              const headers = sheet.headers || [];
+              const rows = sheet.rows || [];
+              if (headers.length === 0 || rows.length === 0) return [];
+              let outletColIdx = headers.findIndex((h) => {
+                const low = String(h || '').toLowerCase();
+                return low.includes('outlet') || low.includes('location') || low.includes('branch') || low.includes('store');
+              });
+              if (outletColIdx === -1) outletColIdx = 0;
+              const isPurch = (ds.report_type || '').toLowerCase() === 'purchase' || ds.filename.toLowerCase().includes('purchase');
+              const outList: OutletData[] = [];
+              for (const r of rows) {
+                const outletName = String(r[outletColIdx] ?? '').trim();
+                if (!outletName || /^[\d.,\-%]+$/.test(outletName) || outletName.toLowerCase().includes('total')) continue;
+                const items: ItemRow[] = [];
+                let rowSum = 0;
+                headers.forEach((h, cIdx) => {
+                  if (cIdx === outletColIdx || !h) return;
+                  const num = parseFloat(String(r[cIdx] ?? '').replace(/,/g, ''));
+                  if (isNaN(num) || num === 0) return;
+                  rowSum += num;
+                  items.push({
+                    name: String(h).trim(),
+                    size: '',
+                    menu_ref: '',
+                    individual_sales: isPurch ? 0 : num,
+                    combo_sales: 0,
+                    sales_qty: isPurch ? 0 : num,
+                    purchase_packs: isPurch ? num : 0,
+                    purchase_units: isPurch ? num : 0,
+                    sales_amount: 0,
+                    purchase_amount: 0,
+                    rmd_pct: 0,
+                    size_breakdown: {},
+                  });
+                });
+                if (items.length > 0) {
+                  outList.push({
+                    outlet: outletName,
+                    items,
+                    summary: {
+                      individual_sales: isPurch ? 0 : rowSum,
+                      combo_sales: 0,
+                      total_sales_qty: isPurch ? 0 : rowSum,
+                      purchase_packs: isPurch ? rowSum : 0,
+                      purchase_units: isPurch ? rowSum : 0,
+                      sales_amount: 0,
+                      purchase_amount: 0,
+                      rmd_pct: 0,
+                      size_breakdown: {},
+                    },
+                  });
+                }
+              }
+              return outList;
+            });
+
+      for (const o of dsOutlets) {
         const canonical = resolveCanonicalOutlet(o.outlet);
         const key = normalizeOutletStr(canonical);
         if (!key) continue;
         if (outletMap.has(key)) {
           const existing = outletMap.get(key)!;
-          // Merge items
-          existing.items = [...existing.items, ...o.items];
+          // Merge items by item name inside the same outlet
+          const itemMap = new Map<string, ItemRow>();
+          for (const it of existing.items) {
+            itemMap.set(it.name.toLowerCase().trim(), { ...it });
+          }
+          for (const it of o.items) {
+            const ik = it.name.toLowerCase().trim();
+            if (itemMap.has(ik)) {
+              const cur = itemMap.get(ik)!;
+              cur.individual_sales += it.individual_sales || 0;
+              cur.combo_sales += it.combo_sales || 0;
+              cur.sales_qty += it.sales_qty || 0;
+              cur.purchase_packs += it.purchase_packs || 0;
+              cur.purchase_units += it.purchase_units || 0;
+              cur.sales_amount = (cur.sales_amount || 0) + (it.sales_amount || 0);
+              cur.purchase_amount = (cur.purchase_amount || 0) + (it.purchase_amount || 0);
+              cur.rmd_pct = cur.purchase_units > 0 ? Math.round((cur.sales_qty / cur.purchase_units) * 10000) / 100 : 0;
+            } else {
+              itemMap.set(ik, { ...it });
+            }
+          }
+          existing.items = Array.from(itemMap.values());
           // Merge summary
           existing.summary.individual_sales += o.summary.individual_sales;
           existing.summary.combo_sales += o.summary.combo_sales;
@@ -72,7 +152,7 @@ export const CategoryUploadPage: React.FC = () => {
         } else {
           outletMap.set(key, {
             outlet: canonical,
-            items: [...o.items],
+            items: o.items.map((it) => ({ ...it })),
             summary: { ...o.summary },
           });
         }
@@ -140,7 +220,13 @@ export const CategoryUploadPage: React.FC = () => {
     return { salesQty, salesAmt, purchQty, purchAmt, diffQty: salesQty - purchQty, rmdPct };
   }, [activeData, outletAmountMap]);
 
-  const handleFilesUpload = async (files: FileList | File[], sdOverride?: string, edOverride?: string, labelOverride?: string) => {
+  const handleFilesUpload = async (
+    files: FileList | File[],
+    sdOverride?: string,
+    edOverride?: string,
+    labelOverride?: string,
+    roleOverride?: 'sales' | 'purchase'
+  ) => {
     const fileArr = Array.from(files);
     if (fileArr.length === 0) return;
 
@@ -154,6 +240,9 @@ export const CategoryUploadPage: React.FC = () => {
         formData.append('period_label', labelOverride || periodLabel || file.name);
         formData.append('start_date', sdOverride || startDate || '');
         formData.append('end_date', edOverride || endDate || '');
+        if (roleOverride) {
+          formData.append('report_type', roleOverride);
+        }
 
         const res = await fetch('/api/excel-upload', {
           method: 'POST',
@@ -187,9 +276,9 @@ export const CategoryUploadPage: React.FC = () => {
     }
   };
 
-  const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const onFileChange = (e: React.ChangeEvent<HTMLInputElement>, role?: 'sales' | 'purchase') => {
     if (e.target.files && e.target.files.length > 0) {
-      handleFilesUpload(e.target.files);
+      handleFilesUpload(e.target.files, undefined, undefined, undefined, role);
       e.target.value = '';
     }
   };
@@ -327,7 +416,7 @@ export const CategoryUploadPage: React.FC = () => {
               type="file"
               accept=".xlsx,.xlsm,.xls,.csv"
               multiple
-              onChange={onFileChange}
+              onChange={(e) => onFileChange(e, 'sales')}
               disabled={loading}
               className="hidden"
             />
@@ -340,7 +429,7 @@ export const CategoryUploadPage: React.FC = () => {
               type="file"
               accept=".xlsx,.xlsm,.xls,.csv"
               multiple
-              onChange={onFileChange}
+              onChange={(e) => onFileChange(e, 'purchase')}
               disabled={loading}
               className="hidden"
             />
