@@ -22,7 +22,9 @@ export const DEFAULT_OUTLETS = [
     "code": null,
     "city": "BABEN BARDOLI",
     "aliases": [
-      "(BABEN BARDOLI)-NARAYAN FOOD"
+      "(BABEN BARDOLI)-NARAYAN FOOD",
+      "BABEN\nOUT-031",
+      "BABEN"
     ]
   },
   {
@@ -48,7 +50,9 @@ export const DEFAULT_OUTLETS = [
     "code": null,
     "city": "BHAILI",
     "aliases": [
-      "(BHAILI)-SHAKTI FAST FOOD"
+      "(BHAILI)-SHAKTI FAST FOOD",
+      "Atladara\nOUT-043",
+      "Atladara"
     ]
   },
   {
@@ -119,7 +123,9 @@ export const DEFAULT_OUTLETS = [
     "code": null,
     "city": "DAIRY CIRCLE",
     "aliases": [
-      "(DAIRY CIRCLE)- JAY MATADI ENTERPRISE"
+      "(DAIRY CIRCLE)- JAY MATADI ENTERPRISE",
+      "Baroda Dairy\nOUT-022",
+      "Baroda Dairy"
     ]
   },
   {
@@ -259,7 +265,9 @@ export const DEFAULT_OUTLETS = [
     "code": null,
     "city": "PAL",
     "aliases": [
-      "(PAL)-MSR FOODS"
+      "(PAL)-MSR FOODS",
+      "PAL (RAJ)\nOUT-071",
+      "PAL (RAJ)"
     ]
   },
   {
@@ -294,7 +302,9 @@ export const DEFAULT_OUTLETS = [
     "code": null,
     "city": "PARUL",
     "aliases": [
-      "(PARUL) MAHADEV ENTERPRISE"
+      "(PARUL) MAHADEV ENTERPRISE",
+      "Parul University\nOUT-069",
+      "Parul University"
     ]
   },
   {
@@ -310,7 +320,9 @@ export const DEFAULT_OUTLETS = [
     "code": null,
     "city": "PIRAMAL NAKA",
     "aliases": [
-      "(PIRAMAL NAKA )-MAHADEV ENTERPRISE"
+      "(PIRAMAL NAKA )-MAHADEV ENTERPRISE",
+      "Piraman naka\nOUT-055",
+      "Piraman naka"
     ]
   },
   {
@@ -353,7 +365,9 @@ export const DEFAULT_OUTLETS = [
     "code": null,
     "city": "SARDAR MALL",
     "aliases": [
-      "(SARDAR MALL)- MSR FOOD"
+      "(SARDAR MALL)- MSR FOOD",
+      "Sardar mall Bapunagar\nOUT-063",
+      "Sardar mall Bapunagar"
     ]
   },
   {
@@ -361,7 +375,9 @@ export const DEFAULT_OUTLETS = [
     "code": null,
     "city": "SITA NAGAR CHOWK",
     "aliases": [
-      "(SITA NAGAR CHOWK)-COMPANY FRANCHISE"
+      "(SITA NAGAR CHOWK)-COMPANY FRANCHISE",
+      "SITANAGAR\nOUT-032",
+      "SITANAGAR"
     ]
   },
   {
