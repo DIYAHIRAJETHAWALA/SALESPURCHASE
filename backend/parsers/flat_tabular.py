@@ -4,7 +4,7 @@ import re
 from typing import List, Dict, Any, Optional
 import openpyxl
 from backend.parsers.base import (
-    ParsedRecord, ParsedReport, clean_num, parse_date_string, extract_date_range_from_text
+    ParsedRecord, ParsedReport, clean_num, parse_date_string, extract_date_range_from_text, is_excluded_name
 )
 
 
@@ -118,7 +118,7 @@ class FlatTabularParser:
             if not raw_outlet or not raw_item:
                 continue
 
-            if raw_outlet.lower() in ("total", "grand total") or raw_item.lower() in ("total", "grand total"):
+            if is_excluded_name(raw_outlet) or is_excluded_name(raw_item):
                 continue
 
             raw_code = str(row[col_code]).strip() if col_code is not None and col_code < len(row) and row[col_code] else None

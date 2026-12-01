@@ -2,7 +2,7 @@ import csv
 import io
 from typing import List, Dict, Any, Optional
 from backend.parsers.base import (
-    ParsedRecord, ParsedReport, clean_num, extract_date_range_from_text
+    ParsedRecord, ParsedReport, clean_num, extract_date_range_from_text, is_excluded_name
 )
 
 
@@ -108,6 +108,9 @@ class CSVLocationMatrixParser:
             # Check if this column is the grand "Total"
             if outlet_name.lower() in ("total", "grand total"):
                 break
+            if is_excluded_name(outlet_name):
+                c_idx += 2
+                continue
 
             # Outlet pair: Count at c_idx, Amount at c_idx + 1
             count_col = c_idx
@@ -151,8 +154,8 @@ class CSVLocationMatrixParser:
             if not raw_item:
                 continue
 
-            # Stop or skip total summary row
-            if raw_item.lower() in ("total", "grand total", "sum"):
+            # Stop or skip total/excluded summary row
+            if is_excluded_name(raw_item):
                 continue
 
             raw_code = str(row[code_col_idx]).strip() if code_col_idx < len(row) else None

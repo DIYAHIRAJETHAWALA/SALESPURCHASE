@@ -2,7 +2,7 @@ import io
 from typing import List, Dict, Any, Optional
 import openpyxl
 from backend.parsers.base import (
-    ParsedRecord, ParsedReport, clean_num, extract_date_range_from_text
+    ParsedRecord, ParsedReport, clean_num, extract_date_range_from_text, is_excluded_name
 )
 
 
@@ -118,7 +118,7 @@ class XLSXMatrixParser:
             v2 = ws.cell(item_row, c).value
             raw_name = str(v3 or v2 or "").strip()
 
-            if not raw_name or raw_name.lower() in ("total", "grand total", "none"):
+            if is_excluded_name(raw_name):
                 continue
 
             outlet_cols.append({
@@ -139,7 +139,7 @@ class XLSXMatrixParser:
                 continue
 
             raw_item = str(item_val).strip()
-            if not raw_item or raw_item.lower() in ("total", "grand total", "sum", "summary"):
+            if is_excluded_name(raw_item):
                 continue
 
             # Unit price for this row

@@ -5,7 +5,7 @@ import {
   OutletData,
   ItemRow,
 } from '../context/UploadedDataContext';
-import { normalizeOutletStr, resolveCanonicalOutlet } from '../utils/outletFuzzy';
+import { normalizeOutletStr, resolveCanonicalOutlet, isTotalRowLabel } from '../utils/outletFuzzy';
 import {
   UploadCloud,
   Store,
@@ -71,11 +71,11 @@ export const CategoryUploadPage: React.FC = () => {
               const outList: OutletData[] = [];
               for (const r of rows) {
                 const outletName = String(r[outletColIdx] ?? '').trim();
-                if (!outletName || /^[\d.,\-%]+$/.test(outletName) || outletName.toLowerCase().includes('total')) continue;
+                if (!outletName || /^[\d.,\-%]+$/.test(outletName) || isTotalRowLabel(outletName)) continue;
                 const items: ItemRow[] = [];
                 let rowSum = 0;
                 headers.forEach((h, cIdx) => {
-                  if (cIdx === outletColIdx || !h) return;
+                  if (cIdx === outletColIdx || !h || isTotalRowLabel(String(h))) return;
                   const num = parseFloat(String(r[cIdx] ?? '').replace(/,/g, ''));
                   if (isNaN(num) || num === 0) return;
                   rowSum += num;

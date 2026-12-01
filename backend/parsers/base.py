@@ -33,6 +33,20 @@ class ParsedReport:
     total_amount: float = 0.0
 
 
+def is_excluded_name(val: Any) -> bool:
+    """Return True if a column/row label is a summary or excluded 'Direct' header."""
+    if val is None:
+        return True
+    norm = re.sub(r"[\s_\-]+", " ", str(val).strip().lower())
+    if not norm:
+        return True
+    if norm in ("total", "grand total", "sum", "summary", "none", "direct", "direct no mf", "no mf"):
+        return True
+    if norm.startswith("direct ") and "no mf" in norm:
+        return True
+    return False
+
+
 def clean_num(val: Any) -> float:
     """Safely convert text or numeric value to float."""
     if val is None:
