@@ -124,7 +124,8 @@ export function fuzzyOutletScore(query: string, text: string): number {
 }
 
 export function isTotalRowLabel(name: string): boolean {
-  const low = name.trim().toLowerCase().replace(/[\s_\-]+/g, ' ');
+  const raw = name.trim().toLowerCase();
+  const low = raw.replace(/[\s_\-]+/g, ' ');
   return (
     !low ||
     low === 'total' ||
@@ -134,7 +135,8 @@ export function isTotalRowLabel(name: string): boolean {
     low === 'no mf' ||
     low.startsWith('total ') ||
     low.startsWith('grand total') ||
-    (low.startsWith('direct ') && low.includes('no mf'))
+    (low.startsWith('direct ') && low.includes('no mf')) ||
+    /\bmf\s*[-_]?\s*\d+\b/i.test(raw)
   );
 }
 

@@ -34,15 +34,18 @@ class ParsedReport:
 
 
 def is_excluded_name(val: Any) -> bool:
-    """Return True if a column/row label is a summary or excluded 'Direct' header."""
+    """Return True if a column/row label is a summary, 'Direct', or Master Franchisee (MF-xxx) header."""
     if val is None:
         return True
-    norm = re.sub(r"[\s_\-]+", " ", str(val).strip().lower())
+    raw = str(val).strip().lower()
+    norm = re.sub(r"[\s_\-]+", " ", raw)
     if not norm:
         return True
     if norm in ("total", "grand total", "sum", "summary", "none", "direct", "direct no mf", "no mf"):
         return True
     if norm.startswith("direct ") and "no mf" in norm:
+        return True
+    if re.search(r"\bmf\s*[-_]?\s*\d+\b", raw):
         return True
     return False
 
