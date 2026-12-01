@@ -14,7 +14,7 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => {
   const navItems = [
     { id: 'category_upload', label: 'Excel Upload & Viewer', icon: FileSpreadsheet, highlight: true },
-    { id: 'master_merged', label: 'Merged S&P Table', icon: TableProperties },
+    { id: 'master_merged', label: 'Food Items & Recipes', icon: TableProperties },
     { id: 'outlet_search', label: 'Outlet Search', icon: Search },
   ];
 

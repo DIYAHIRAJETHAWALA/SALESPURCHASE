@@ -475,7 +475,7 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
             <span className="text-slate-400 text-xs">• Cross-Outlet & Item Consolidated</span>
           </div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">
-            Master Sales & Purchase Merged Table
+            Food Items &amp; Recipes
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             Every item across every franchise outlet merged into a single reconciliation table with side-by-side sales and purchase figures.
