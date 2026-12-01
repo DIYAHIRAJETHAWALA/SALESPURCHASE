@@ -37,7 +37,6 @@ def compute_date_bounds(
         return custom_start, custom_end
     return None, None
 
-
 @router.get("/dashboard", response_model=DashboardSummaryResponse)
 def get_dashboard_summary(db: Session = Depends(get_db)):
     total_sales_amt = db.query(func.coalesce(func.sum(SalesRecord.amount), 0.0)).scalar() or 0.0
@@ -146,7 +145,6 @@ def get_dashboard_summary(db: Session = Depends(get_db)):
         top_purchased_items=top_purchased,
         recent_batches=[ImportBatchResponse.from_orm(b) for b in recent_batches]
     )
-
 
 @router.get("/outlet/{outlet_id}", response_model=OutletDetailResponse)
 def get_outlet_detail(
@@ -318,8 +316,6 @@ def get_outlet_detail(
         top_purchased_items=top_purchased_chart,
         overview_chart=overview_chart
     )
-
-
 @router.get("/all-outlets", response_model=Dict[str, Any])
 def get_all_outlets_summary(
     q: Optional[str] = None,
@@ -388,8 +384,6 @@ def get_all_outlets_summary(
         "limit": limit,
         "outlets": paginated_rows
     }
-
-
 def get_master_merged_rows(
     outlet_id: Optional[int] = None,
     item_search: Optional[str] = None,
@@ -538,8 +532,7 @@ def get_master_merged_rows(
         )
 
     return result_rows
-
-
+    
 @router.get("/master-merged-table", response_model=MasterMergedResponse)
 def get_master_merged_table(
     outlet_id: Optional[int] = None,

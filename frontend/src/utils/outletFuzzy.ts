@@ -9,8 +9,30 @@ export function normalizeOutletStr(s: string): string {
     .trim();
 }
 
+const EXTRA_OUTLET_ALIASES: Record<string, string> = {
+  'baroda dairy': 'DAIRY CIRCLE- JAY MATADI ENTERPRISE',
+  'atladara': 'BHAILI-SHAKTI FAST FOOD',
+  'bhaili shiv shakti': 'BHAILI-SHAKTI FAST FOOD',
+  'parul university': 'PARUL MAHADEV ENTERPRISE',
+  'baben': 'BABEN BARDOLI-NARAYAN FOOD',
+  'pal raj': 'PAL-MSR FOODS',
+  'sitanagar': 'SITA NAGAR CHOWK-COMPANY FRANCHISE',
+  'piraman naka': 'PIRAMAL NAKA -MAHADEV ENTERPRISE',
+  'sardar mall bapunagar': 'SARDAR MALL- MSR FOOD',
+  'bapunagar': 'SARDAR MALL- MSR FOOD',
+  'city center shivshakti enterprise': 'CITY CENTRE-SHIVSHAKTI ENTERPRISE',
+  'gadkhol patiya ashapura enterprise': 'GADKHOL PATIYA -AASHAPURA ENTERPRISE',
+  'nanapura': 'NANPURA-TASTIFY',
+  'lp savani': 'L P SAVANI- TASTIFY',
+  'sravan chokdi pranshi enterprise': 'SRAVAN CHOKDI-M/S PRANSHI ENTERPRISE',
+  'gidc mahadev enterprise': 'GIDC ANKHLESHWAR- MAHADEV ENTERPRISE',
+};
+
 const OUTLET_ALIAS_MAP: Map<string, string> = (() => {
   const m = new Map<string, string>();
+  for (const [alias, official] of Object.entries(EXTRA_OUTLET_ALIASES)) {
+    m.set(normalizeOutletStr(alias), official);
+  }
   for (const o of DEFAULT_OUTLETS) {
     m.set(normalizeOutletStr(o.official_name), o.official_name);
     for (const a of o.aliases || []) {
@@ -36,6 +58,14 @@ export function resolveCanonicalOutlet(raw: string): string {
   if (OUTLET_ALIAS_MAP.has(norm)) return OUTLET_ALIAS_MAP.get(norm)!;
   const stripped = normalizeOutletStr(raw.replace(/\b(out|mf)\s*[-_]?\s*\d+\b/gi, ''));
   if (stripped && OUTLET_ALIAS_MAP.has(stripped)) return OUTLET_ALIAS_MAP.get(stripped)!;
+  // Prefix / city fallback when one sheet uses short name and the other uses full branch name
+  if (stripped && stripped.length >= 4) {
+    for (const [k, official] of OUTLET_ALIAS_MAP.entries()) {
+      if (k.startsWith(stripped + ' ') || stripped.startsWith(k + ' ')) {
+        return official;
+      }
+    }
+  }
   return raw.replace(/\s+/g, ' ').trim();
 }
 
