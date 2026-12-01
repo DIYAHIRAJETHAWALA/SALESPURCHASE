@@ -108,7 +108,7 @@ class XLSXMatrixParser:
         # Outlet columns are columns after item_col up to price/total columns
         outlet_cols = []
         outlets_set = set()
-        current_group = ""
+        current_group_header = ""
 
         for c in range(item_col + 1, max_c + 1):
             if c in (price_col, total_qty_col):
@@ -118,11 +118,10 @@ class XLSXMatrixParser:
             v3 = ws.cell(item_row + 1, c).value
             v2 = ws.cell(item_row, c).value
             if v2 is not None and str(v2).strip():
-                current_group = str(v2).strip()
+                current_group_header = str(v2).strip()
 
-            # Skip all columns under the 'Direct' / 'Direct NO_MF' group header
-            cg_low = current_group.lower()
-            if current_group and ("direct" in cg_low or "no_mf" in cg_low or "no mf" in cg_low):
+            # Skip any column belonging to an excluded group header (e.g. 'Direct\nNO_MF')
+            if current_group_header and is_excluded_name(current_group_header):
                 continue
 
             raw_name = str(v3 or v2 or "").strip()
