@@ -91,6 +91,17 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
     };
   }, [recipeOutlet, selectedOutletName, itemSearch, statusFilter, dateFilter, sortBy, sortOrder, page, dbOutlets]);
 
+  const uploadedBomDataset = useMemo(
+    () => [...datasets].reverse().find((d) => d.mode === 'recipe_bom' && d.recipe_bom && d.recipe_bom.length > 0),
+    [datasets]
+  );
+
+  const bomItems = useMemo<RecipeBomItem[]>(() => {
+    if (uploadedBomDataset?.recipe_bom?.length) return uploadedBomDataset.recipe_bom;
+    if (dbRecipeBom.length > 0) return dbRecipeBom;
+    return hideDbTotals ? [] : DEFAULT_RECIPE_BOM;
+  }, [uploadedBomDataset, dbRecipeBom, hideDbTotals]);
+
   // Build rows from uploaded Excel/CSV files when DB has no rows
   const excelRows = useMemo<MasterMergedRow[]>(() => {
     const rows: MasterMergedRow[] = [];
@@ -105,7 +116,14 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
             for (const it of o.items) {
               const sq = it.sales_qty ?? 0;
               const pq = it.purchase_units ?? 0;
-              const unitPrice = parseFloat(String(it.menu_ref || '').replace(/[^0-9.]/g, '')) || 0;
+              const matchedRecipe = sq > 0 ? findMatchingRecipe(it.name, bomItems) : null;
+              const salesAmt =
+                it.sales_amount && it.sales_amount > 0
+                  ? it.sales_amount
+                  : matchedRecipe
+                  ? matchedRecipe.sale_price * sq
+                  : 0;
+              const purchAmt = it.purchase_amount && it.purchase_amount > 0 ? it.purchase_amount : 0;
               const status: 'both' | 'sold_only' | 'purchased_only' =
                 sq > 0 && pq > 0 ? 'both' : sq > 0 ? 'sold_only' : 'purchased_only';
               rows.push({
@@ -116,11 +134,11 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
                 item_name: it.name,
                 item_code: it.size || undefined,
                 purchase_qty: pq,
-                purchase_amount: unitPrice * pq,
+                purchase_amount: purchAmt,
                 sales_qty: sq,
-                sales_amount: unitPrice * sq,
+                sales_amount: salesAmt,
                 diff_qty: sq - pq,
-                diff_amount: unitPrice * (sq - pq),
+                diff_amount: salesAmt - purchAmt,
                 status,
               });
             }
@@ -184,7 +202,7 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
       }
     }
     return rows;
-  }, [datasets]);
+  }, [datasets, bomItems]);
 
   const hasUploadedExcel = excelRows.length > 0;
   const useExcelFallback = hasUploadedExcel || hideDbTotals;
@@ -205,17 +223,6 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
     }
     return Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
   }, [dbOutlets, excelRows, hasUploadedExcel, hideDbTotals]);
-
-  const uploadedBomDataset = useMemo(
-    () => [...datasets].reverse().find((d) => d.mode === 'recipe_bom' && d.recipe_bom && d.recipe_bom.length > 0),
-    [datasets]
-  );
-
-  const bomItems = useMemo<RecipeBomItem[]>(() => {
-    if (uploadedBomDataset?.recipe_bom?.length) return uploadedBomDataset.recipe_bom;
-    if (dbRecipeBom.length > 0) return dbRecipeBom;
-    return hideDbTotals ? [] : DEFAULT_RECIPE_BOM;
-  }, [uploadedBomDataset, dbRecipeBom, hideDbTotals]);
 
   const data = useMemo<MasterMergedResponse | null>(() => {
     if (!useExcelFallback) return dbData;
