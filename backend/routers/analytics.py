@@ -857,4 +857,89 @@ def run_fries_analysis(payload: dict):
     return calculate_outlet_fries(outlets, cfg)
 
 
+@router.get("/data-xlsx")
+def get_data_xlsx(refresh: bool = False):
+    """Return dynamic parsed data from DATA.xlsx (RM, ITEAM, FRIES REPORT, COFFEE %, etc.)."""
+    from backend.analysis.data_xlsx_service import load_data_xlsx
+    return load_data_xlsx(force_refresh=refresh)
+
+
+@router.post("/data-xlsx/refresh")
+def refresh_data_xlsx():
+    """Force reload DATA.xlsx from disk."""
+    from backend.analysis.data_xlsx_service import load_data_xlsx
+    return load_data_xlsx(force_refresh=True)
+
+
+@router.get("/data-xlsx/aliases")
+def get_data_xlsx_aliases():
+    from backend.analysis.data_xlsx_service import load_outlet_aliases
+    return {"aliases": load_outlet_aliases()}
+
+
+@router.post("/data-xlsx/aliases")
+def update_data_xlsx_aliases(payload: dict):
+    from backend.analysis.data_xlsx_service import save_outlet_aliases, load_data_xlsx
+    aliases = payload.get("aliases") or {}
+    saved = save_outlet_aliases(aliases)
+    data = load_data_xlsx(force_refresh=True)
+    return {"aliases": saved, "outlets": data.get("outlets", []), "outlet_raw_map": data.get("outlet_raw_map", [])}
+
+
+@router.get("/data-xlsx/export")
+def export_data_xlsx(item: str = "", outlet: str = "", period: str = "", report_type: str = "records"):
+    """Export filtered Purchase & Sales Analysis or Fries Report to .xlsx."""
+    import io
+    import openpyxl
+    from fastapi.responses import StreamingResponse
+    from backend.analysis.data_xlsx_service import load_data_xlsx
+
+    data = load_data_xlsx()
+    wb = openpyxl.Workbook()
+    ws = wb.active
+
+    if report_type == "fries":
+        ws.title = "Fries Report"
+        ws.append(["Sheet", "Period", "Outlet", "Packs Purchased", "Pack Size (kg)", "Total Kg", "Total Grams", "Possible Plates", "Sales (Plates)", "Diff (Plates)", "Stock Balance (g)"])
+        for r in data.get("fries_rows", []):
+            if outlet and outlet != "__ALL__" and r.get("outlet") != outlet:
+                continue
+            if period and period != "__ALL__" and r.get("period") != period:
+                continue
+            ws.append([
+                r.get("sheet"), r.get("period"), r.get("outlet"),
+                r.get("packs_purchased"), r.get("pack_size_kg"), r.get("total_kg"),
+                r.get("total_grams"), r.get("possible_plates"), r.get("sales_plates"),
+                r.get("diff_plates"), r.get("stock_grams"),
+            ])
+    else:
+        ws.title = "Purchase & Sales Analysis"
+        ws.append(["Sheet", "Period", "Item", "Category", "Outlet", "Purchase Qty", "Unit", "Purchase Amt (₹)", "Sales Qty", "Sales Amt (₹)", "Diff Qty (P-S)", "Diff Amt (₹)", "RM%"])
+        for r in data.get("records", []):
+            if item and item != "__ALL__" and r.get("item") != item:
+                continue
+            if outlet and outlet != "__ALL__" and r.get("outlet") != outlet:
+                continue
+            if period and period != "__ALL__" and r.get("period") != period:
+                continue
+            ws.append([
+                r.get("sheet"), r.get("period"), r.get("item"), r.get("category"),
+                r.get("outlet"), r.get("purchase_qty"), r.get("purchase_unit"),
+                r.get("purchase_amount"), r.get("sales_qty"), r.get("sales_amount"),
+                r.get("diff_qty"), r.get("diff_amount"),
+                f"{r['rm_pct']}%" if r.get("rm_pct") is not None else "N/A",
+            ])
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    filename = "fries_report_export.xlsx" if report_type == "fries" else "purchase_sales_analysis.xlsx"
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
+
+
+
 
