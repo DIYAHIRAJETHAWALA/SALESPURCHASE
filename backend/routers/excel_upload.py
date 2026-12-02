@@ -7,6 +7,7 @@ import openpyxl
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from backend.parsers.manager import ParserManager
 from backend.parsers.recipe_bom import RecipeBOMParser
+from backend.parsers.base import is_excluded_name
 
 router = APIRouter(prefix="/api", tags=["Excel Upload"])
 
@@ -144,6 +145,46 @@ def _pick_header_row_idx(rows: List[List[Any]]) -> int:
     return best_idx
 
 
+def _is_direct_header(val: str) -> bool:
+    norm = re.sub(r"[\s_\-]+", " ", str(val or "").strip().lower())
+    return norm in ("direct", "direct no mf", "no mf") or (norm.startswith("direct ") and "no mf" in norm)
+
+
+def _filter_direct_columns_and_rows(headers: List[str], data_rows: List[List[str]]) -> tuple[List[str], List[List[str]]]:
+    """Remove 'Direct / NO_MF' group columns (the first 3 MF-xxx columns) and Direct rows."""
+    if not headers:
+        return headers, data_rows
+
+    sub_row = data_rows[0] if data_rows else []
+    keep_indices: List[int] = []
+    in_direct_group = False
+
+    for i, h in enumerate(headers):
+        h_clean = str(h or "").strip()
+        is_placeholder = bool(re.match(r"^col\s*\d+$", h_clean, re.IGNORECASE))
+        if not is_placeholder and h_clean:
+            in_direct_group = _is_direct_header(h_clean)
+
+        sub_val = str(sub_row[i]).strip() if i < len(sub_row) else ""
+        if in_direct_group or _is_direct_header(h_clean) or (sub_val and _is_direct_header(sub_val)):
+            continue
+        if in_direct_group or (is_placeholder and sub_val and is_excluded_name(sub_val)):
+            continue
+        keep_indices.append(i)
+
+    new_headers = [headers[i] for i in keep_indices]
+    new_rows: List[List[str]] = []
+    for r in data_rows:
+        first_cell = str(r[0]).strip() if r else ""
+        if first_cell and _is_direct_header(first_cell):
+            continue
+        filtered_row = [r[i] if i < len(r) else "" for i in keep_indices]
+        if any(filtered_row):
+            new_rows.append(filtered_row)
+
+    return new_headers, new_rows
+
+
 def _extract_generic_sheets(contents: bytes, filename: str) -> List[Dict[str, Any]]:
     """Fallback parser: extract every sheet or CSV as a generic table."""
     sheets_out: List[Dict[str, Any]] = []
@@ -158,6 +199,7 @@ def _extract_generic_sheets(contents: bytes, filename: str) -> List[Dict[str, An
                 padded = [str(r[i]).strip() if i < len(r) and r[i] is not None else "" for i in range(len(headers))]
                 if any(padded):
                     data_rows.append(padded)
+            headers, data_rows = _filter_direct_columns_and_rows(headers, data_rows)
             sheets_out.append({"sheet_name": "CSV Data", "headers": headers, "rows": data_rows})
         return sheets_out
 
@@ -189,6 +231,7 @@ def _extract_generic_sheets(contents: bytes, filename: str) -> List[Dict[str, An
             ]
             if any(padded):
                 data_rows.append(padded)
+        headers, data_rows = _filter_direct_columns_and_rows(headers, data_rows)
         sheets_out.append({"sheet_name": sname, "headers": headers, "rows": data_rows})
     return sheets_out
 

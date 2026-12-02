@@ -120,8 +120,9 @@ class XLSXMatrixParser:
             if v2 is not None and str(v2).strip():
                 current_group_header = str(v2).strip()
 
-            # Skip any column belonging to an excluded group header (e.g. 'Direct\nNO_MF')
-            if current_group_header and is_excluded_name(current_group_header):
+            # Skip any column belonging to an excluded 'Direct / NO_MF' group header
+            grp_norm = " ".join(current_group_header.lower().replace("_", " ").replace("-", " ").split())
+            if grp_norm in ("direct", "direct no mf", "no mf") or (grp_norm.startswith("direct ") and "no mf" in grp_norm):
                 continue
 
             raw_name = str(v3 or v2 or "").strip()

@@ -685,19 +685,10 @@ export const CategoryUploadPage: React.FC = () => {
           {/* Generic Table Fallback for any unknown spreadsheet */}
           {activeData.outlets.length === 0 && activeData.raw_sheets && activeData.raw_sheets.length > 0 && (() => {
             const activeSheet = activeData.raw_sheets[activeRawSheetIdx] || activeData.raw_sheets[0];
-            const firstRow = activeSheet.rows[0] || [];
-            const visibleColIndices = activeSheet.headers
-              .map((h, idx) => ({ h: String(h || ''), sub: String(firstRow[idx] || ''), idx }))
-              .filter(({ h, sub }) => !isTotalRowLabel(h) && !isTotalRowLabel(sub) && !/^col\s*\d+$/i.test(h.trim()))
-              .map((x) => x.idx);
-
             const q = itemSearch.trim().toLowerCase();
-            const filteredRawRows = activeSheet.rows.filter((r) => !isTotalRowLabel(String(r[0] || '')));
             const visibleRows = q
-              ? filteredRawRows.filter((r) =>
-                  visibleColIndices.some((cIdx) => String(r[cIdx] || '').toLowerCase().includes(q))
-                )
-              : filteredRawRows;
+              ? activeSheet.rows.filter((r) => r.some((cell) => cell.toLowerCase().includes(q)))
+              : activeSheet.rows;
 
             return (
               <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
@@ -738,9 +729,9 @@ export const CategoryUploadPage: React.FC = () => {
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                        {visibleColIndices.map((cIdx) => (
-                          <th key={cIdx} className="py-3 px-4 whitespace-nowrap border-r border-slate-100">
-                            {activeSheet.headers[cIdx]}
+                        {activeSheet.headers.map((h, i) => (
+                          <th key={i} className="py-3 px-4 whitespace-nowrap border-r border-slate-100">
+                            {h}
                           </th>
                         ))}
                       </tr>
@@ -748,9 +739,9 @@ export const CategoryUploadPage: React.FC = () => {
                     <tbody className="divide-y divide-slate-100 text-sm">
                       {visibleRows.map((r, rIdx) => (
                         <tr key={rIdx} className="hover:bg-slate-50/80">
-                          {visibleColIndices.map((cIdx) => (
+                          {r.map((cell, cIdx) => (
                             <td key={cIdx} className="py-2.5 px-4 text-slate-700 whitespace-nowrap border-r border-slate-50">
-                              {r[cIdx] || '0'}
+                              {cell || '0'}
                             </td>
                           ))}
                         </tr>
