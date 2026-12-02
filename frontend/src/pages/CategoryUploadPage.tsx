@@ -876,6 +876,124 @@ export const CategoryUploadPage: React.FC = () => {
                 </div>
               </div>
 
+              {selectedItem !== '__SUMMARY__' && itemTypeFilter === 'all' ? (() => {
+                const salesRows = filteredAllOutletItems.filter(({ item }) => item.sales_qty > 0);
+                const purchRows = filteredAllOutletItems.filter(({ item }) => item.purchase_packs > 0 || item.purchase_units > 0);
+                return (
+                  <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 p-4 bg-slate-50/60">
+                    {/* Left: Sales Items */}
+                    <div className="bg-white border border-blue-200 rounded-xl overflow-hidden shadow-sm">
+                      <div className="px-4 py-2.5 bg-blue-50/80 border-b border-blue-200 flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase tracking-wider text-blue-800">
+                          Sales Items ({salesRows.length})
+                        </span>
+                        <span className="text-xs font-bold text-emerald-700">
+                          Total Qty: {formatNum(salesRows.reduce((s, r) => s + r.item.sales_qty, 0))}
+                        </span>
+                      </div>
+                      <div className="overflow-x-auto max-h-[600px]">
+                        <table className="w-full text-left border-collapse text-sm">
+                          <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600 z-10">
+                            <tr>
+                              <th className="py-2.5 px-3">Outlet</th>
+                              <th className="py-2.5 px-3">Item Name</th>
+                              <th className="py-2.5 px-3">Size</th>
+                              <th className="py-2.5 px-3 text-right">Indiv</th>
+                              <th className="py-2.5 px-3 text-right">Combo</th>
+                              <th className="py-2.5 px-3 text-right">Total Sales</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {salesRows.map(({ outlet, item }, idx) => (
+                              <tr key={`s-${outlet}-${item.name}-${idx}`} className="hover:bg-blue-50/40">
+                                <td
+                                  onClick={() => { setSelectedOutlet(outlet); setItemSearch(''); }}
+                                  className="py-2.5 px-3 font-semibold text-blue-700 hover:underline cursor-pointer whitespace-nowrap"
+                                >
+                                  {outlet}
+                                </td>
+                                <td className="py-2.5 px-3 font-medium text-slate-900">{item.name}</td>
+                                <td className="py-2.5 px-3 text-xs text-slate-500">{item.size || '-'}</td>
+                                <td className="py-2.5 px-3 text-right text-slate-700">{formatNum(item.individual_sales)}</td>
+                                <td className="py-2.5 px-3 text-right text-indigo-700">{formatNum(item.combo_sales)}</td>
+                                <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{formatNum(item.sales_qty)}</td>
+                              </tr>
+                            ))}
+                            {salesRows.length === 0 && (
+                              <tr>
+                                <td colSpan={6} className="py-8 text-center text-slate-400">No sales items match filter.</td>
+                              </tr>
+                            )}
+                          </tbody>
+                          {salesRows.length > 0 && (
+                            <tfoot className="bg-slate-900 text-white text-xs font-bold sticky bottom-0">
+                              <tr>
+                                <td colSpan={3} className="py-2.5 px-3">Grand Total ({salesRows.length} rows)</td>
+                                <td className="py-2.5 px-3 text-right font-mono">{formatNum(salesRows.reduce((s, r) => s + r.item.individual_sales, 0))}</td>
+                                <td className="py-2.5 px-3 text-right font-mono text-indigo-300">{formatNum(salesRows.reduce((s, r) => s + r.item.combo_sales, 0))}</td>
+                                <td className="py-2.5 px-3 text-right font-mono text-emerald-300">{formatNum(salesRows.reduce((s, r) => s + r.item.sales_qty, 0))}</td>
+                              </tr>
+                            </tfoot>
+                          )}
+                        </table>
+                      </div>
+                    </div>
+
+                    {/* Right: Purchase Items */}
+                    <div className="bg-white border border-amber-200 rounded-xl overflow-hidden shadow-sm">
+                      <div className="px-4 py-2.5 bg-amber-50/80 border-b border-amber-200 flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                          Purchase Items ({purchRows.length})
+                        </span>
+                        <span className="text-xs font-bold text-amber-700">
+                          Total Units: {formatNum(purchRows.reduce((s, r) => s + r.item.purchase_units, 0))}
+                        </span>
+                      </div>
+                      <div className="overflow-x-auto max-h-[600px]">
+                        <table className="w-full text-left border-collapse text-sm">
+                          <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600 z-10">
+                            <tr>
+                              <th className="py-2.5 px-3">Outlet</th>
+                              <th className="py-2.5 px-3">Item Name</th>
+                              <th className="py-2.5 px-3 text-right">Packs</th>
+                              <th className="py-2.5 px-3 text-right">Units (Total Qty)</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {purchRows.map(({ outlet, item }, idx) => (
+                              <tr key={`p-${outlet}-${item.name}-${idx}`} className="hover:bg-amber-50/40">
+                                <td
+                                  onClick={() => { setSelectedOutlet(outlet); setItemSearch(''); }}
+                                  className="py-2.5 px-3 font-semibold text-blue-700 hover:underline cursor-pointer whitespace-nowrap"
+                                >
+                                  {outlet}
+                                </td>
+                                <td className="py-2.5 px-3 font-medium text-slate-900">{item.name}</td>
+                                <td className="py-2.5 px-3 text-right text-slate-700">{formatNum(item.purchase_packs)}</td>
+                                <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_units)}</td>
+                              </tr>
+                            ))}
+                            {purchRows.length === 0 && (
+                              <tr>
+                                <td colSpan={4} className="py-8 text-center text-slate-400">No purchase items match filter.</td>
+                              </tr>
+                            )}
+                          </tbody>
+                          {purchRows.length > 0 && (
+                            <tfoot className="bg-slate-900 text-white text-xs font-bold sticky bottom-0">
+                              <tr>
+                                <td colSpan={2} className="py-2.5 px-3">Grand Total ({purchRows.length} rows)</td>
+                                <td className="py-2.5 px-3 text-right font-mono">{formatNum(purchRows.reduce((s, r) => s + r.item.purchase_packs, 0))}</td>
+                                <td className="py-2.5 px-3 text-right font-mono text-amber-300">{formatNum(purchRows.reduce((s, r) => s + r.item.purchase_units, 0))}</td>
+                              </tr>
+                            </tfoot>
+                          )}
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })() : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -1089,6 +1207,7 @@ export const CategoryUploadPage: React.FC = () => {
                   )}
                 </table>
               </div>
+              )}
             </div>
           )}
 
@@ -1245,6 +1364,110 @@ export const CategoryUploadPage: React.FC = () => {
                   </div>
                 </div>
 
+                {itemTypeFilter === 'all' ? (() => {
+                  const salesItems = filteredItems.filter((it) => it.sales_qty > 0);
+                  const purchItems = filteredItems.filter((it) => it.purchase_packs > 0 || it.purchase_units > 0);
+                  return (
+                    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 p-4 bg-slate-50/60">
+                      {/* Left: Sales Items */}
+                      <div className="bg-white border border-blue-200 rounded-xl overflow-hidden shadow-sm">
+                        <div className="px-4 py-2.5 bg-blue-50/80 border-b border-blue-200 flex items-center justify-between">
+                          <span className="text-xs font-bold uppercase tracking-wider text-blue-800">
+                            Sales Items ({salesItems.length})
+                          </span>
+                          <span className="text-xs font-bold text-emerald-700">
+                            Total Sales: {formatNum(salesItems.reduce((s, r) => s + r.sales_qty, 0))}
+                          </span>
+                        </div>
+                        <div className="overflow-x-auto max-h-[600px]">
+                          <table className="w-full text-left border-collapse text-sm">
+                            <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600 z-10">
+                              <tr>
+                                <th className="py-2.5 px-3">Item Name</th>
+                                <th className="py-2.5 px-3">Size</th>
+                                <th className="py-2.5 px-3 text-right">Indiv</th>
+                                <th className="py-2.5 px-3 text-right">Combo</th>
+                                <th className="py-2.5 px-3 text-right">Total Sales</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {salesItems.map((item, idx) => (
+                                <tr key={`os-${item.name}-${idx}`} className="hover:bg-blue-50/40">
+                                  <td className="py-2.5 px-3 font-semibold text-slate-900">{item.name}</td>
+                                  <td className="py-2.5 px-3 text-xs text-slate-500">{item.size || '-'}</td>
+                                  <td className="py-2.5 px-3 text-right text-slate-700">{formatNum(item.individual_sales)}</td>
+                                  <td className="py-2.5 px-3 text-right text-indigo-700">{formatNum(item.combo_sales)}</td>
+                                  <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{formatNum(item.sales_qty)}</td>
+                                </tr>
+                              ))}
+                              {salesItems.length === 0 && (
+                                <tr>
+                                  <td colSpan={5} className="py-8 text-center text-slate-400">No sales items for this outlet.</td>
+                                </tr>
+                              )}
+                            </tbody>
+                            {salesItems.length > 0 && (
+                              <tfoot className="bg-slate-900 text-white text-xs font-bold sticky bottom-0">
+                                <tr>
+                                  <td colSpan={2} className="py-2.5 px-3">Grand Total ({salesItems.length} items)</td>
+                                  <td className="py-2.5 px-3 text-right font-mono">{formatNum(salesItems.reduce((s, r) => s + r.individual_sales, 0))}</td>
+                                  <td className="py-2.5 px-3 text-right font-mono text-indigo-300">{formatNum(salesItems.reduce((s, r) => s + r.combo_sales, 0))}</td>
+                                  <td className="py-2.5 px-3 text-right font-mono text-emerald-300">{formatNum(salesItems.reduce((s, r) => s + r.sales_qty, 0))}</td>
+                                </tr>
+                              </tfoot>
+                            )}
+                          </table>
+                        </div>
+                      </div>
+
+                      {/* Right: Purchase Items */}
+                      <div className="bg-white border border-amber-200 rounded-xl overflow-hidden shadow-sm">
+                        <div className="px-4 py-2.5 bg-amber-50/80 border-b border-amber-200 flex items-center justify-between">
+                          <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                            Purchase Items ({purchItems.length})
+                          </span>
+                          <span className="text-xs font-bold text-amber-700">
+                            Total Units: {formatNum(purchItems.reduce((s, r) => s + r.purchase_units, 0))}
+                          </span>
+                        </div>
+                        <div className="overflow-x-auto max-h-[600px]">
+                          <table className="w-full text-left border-collapse text-sm">
+                            <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600 z-10">
+                              <tr>
+                                <th className="py-2.5 px-3">Item Name</th>
+                                <th className="py-2.5 px-3 text-right">Packs</th>
+                                <th className="py-2.5 px-3 text-right">Units (Total Qty)</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {purchItems.map((item, idx) => (
+                                <tr key={`op-${item.name}-${idx}`} className="hover:bg-amber-50/40">
+                                  <td className="py-2.5 px-3 font-semibold text-slate-900">{item.name}</td>
+                                  <td className="py-2.5 px-3 text-right text-slate-700">{formatNum(item.purchase_packs)}</td>
+                                  <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_units)}</td>
+                                </tr>
+                              ))}
+                              {purchItems.length === 0 && (
+                                <tr>
+                                  <td colSpan={3} className="py-8 text-center text-slate-400">No purchase items for this outlet.</td>
+                                </tr>
+                              )}
+                            </tbody>
+                            {purchItems.length > 0 && (
+                              <tfoot className="bg-slate-900 text-white text-xs font-bold sticky bottom-0">
+                                <tr>
+                                  <td className="py-2.5 px-3">Grand Total ({purchItems.length} items)</td>
+                                  <td className="py-2.5 px-3 text-right font-mono">{formatNum(purchItems.reduce((s, r) => s + r.purchase_packs, 0))}</td>
+                                  <td className="py-2.5 px-3 text-right font-mono text-amber-300">{formatNum(purchItems.reduce((s, r) => s + r.purchase_units, 0))}</td>
+                                </tr>
+                              </tfoot>
+                            )}
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })() : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
@@ -1355,6 +1578,7 @@ export const CategoryUploadPage: React.FC = () => {
                     })()}
                   </table>
                 </div>
+                )}
               </div>
             </>
           )}
