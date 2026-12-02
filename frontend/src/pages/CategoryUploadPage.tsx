@@ -22,6 +22,16 @@ import {
   X,
 } from 'lucide-react';
 
+const isJunkItemName = (name: string): boolean => {
+  const low = String(name || '').trim().toLowerCase();
+  if (!low || isTotalRowLabel(low)) return true;
+  if (/^col\s*\d+$/i.test(low)) return true;
+  if (['price', 'rate', 'mrp', 'total qty', 'total quantity', 'total count', 'sr no', 'sr. no', 's.no', 'sno'].includes(low)) {
+    return true;
+  }
+  return false;
+};
+
 export const CategoryUploadPage: React.FC = () => {
   const { datasets, setDatasets } = useUploadedData();
   // -1 = Merged view, 0+ = individual file tab
@@ -76,7 +86,7 @@ export const CategoryUploadPage: React.FC = () => {
                 const items: ItemRow[] = [];
                 let rowSum = 0;
                 headers.forEach((h, cIdx) => {
-                  if (cIdx === outletColIdx || !h || isTotalRowLabel(String(h))) return;
+                  if (cIdx === outletColIdx || !h || isJunkItemName(String(h))) return;
                   const num = parseFloat(String(r[cIdx] ?? '').replace(/,/g, ''));
                   if (isNaN(num) || num === 0) return;
                   rowSum += num;
@@ -300,7 +310,7 @@ export const CategoryUploadPage: React.FC = () => {
     const names: string[] = [];
     for (const o of activeData.outlets) {
       for (const it of o.items) {
-        if (!seen.has(it.name)) {
+        if (!isJunkItemName(it.name) && !seen.has(it.name)) {
           seen.add(it.name);
           names.push(it.name);
         }
