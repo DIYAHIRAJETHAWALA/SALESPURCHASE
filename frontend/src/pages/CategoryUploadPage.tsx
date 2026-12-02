@@ -346,7 +346,7 @@ export const CategoryUploadPage: React.FC = () => {
         if (selectedItem !== '__ALL_ITEMS__' && it.name !== selectedItem) continue;
         if (itemTypeFilter === 'sales' && it.sales_qty === 0) continue;
         if (itemTypeFilter === 'purchase' && it.purchase_packs === 0 && it.purchase_units === 0) continue;
-        if (hideZeroSales && it.sales_qty === 0 && it.purchase_units === 0) continue;
+        if (hideZeroSales && it.sales_qty === 0 && it.purchase_packs === 0 && it.purchase_units === 0) continue;
         if (
           q &&
           !o.outlet.toLowerCase().includes(q) &&
@@ -359,25 +359,36 @@ export const CategoryUploadPage: React.FC = () => {
         rows.push({ outlet: o.outlet, item: it });
       }
     }
-    return rows;
+    return rows.sort((a, b) => {
+      const aHasP = a.item.purchase_packs > 0 || a.item.purchase_units > 0 ? 1 : 0;
+      const bHasP = b.item.purchase_packs > 0 || b.item.purchase_units > 0 ? 1 : 0;
+      if (aHasP !== bHasP) return bHasP - aHasP;
+      return b.item.purchase_units - a.item.purchase_units || b.item.purchase_packs - a.item.purchase_packs;
+    });
   }, [activeData, selectedOutlet, selectedItem, itemSearch, hideZeroSales, itemTypeFilter]);
 
   const filteredItems = useMemo(() => {
     if (!activeOutletData) return [];
     const q = itemSearch.trim().toLowerCase();
-    return activeOutletData.items.filter((item) => {
+    const list = activeOutletData.items.filter((item) => {
       if (selectedItem !== '__ALL_ITEMS__' && selectedItem !== '__SUMMARY__' && item.name !== selectedItem) {
         return false;
       }
       if (itemTypeFilter === 'sales' && item.sales_qty === 0) return false;
       if (itemTypeFilter === 'purchase' && item.purchase_packs === 0 && item.purchase_units === 0) return false;
-      if (hideZeroSales && item.sales_qty === 0 && item.purchase_units === 0) return false;
+      if (hideZeroSales && item.sales_qty === 0 && item.purchase_packs === 0 && item.purchase_units === 0) return false;
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
         item.size.toLowerCase().includes(q) ||
         item.menu_ref.toLowerCase().includes(q)
       );
+    });
+    return [...list].sort((a, b) => {
+      const aHasP = a.purchase_packs > 0 || a.purchase_units > 0 ? 1 : 0;
+      const bHasP = b.purchase_packs > 0 || b.purchase_units > 0 ? 1 : 0;
+      if (aHasP !== bHasP) return bHasP - aHasP;
+      return b.purchase_units - a.purchase_units || b.purchase_packs - a.purchase_packs;
     });
   }, [activeOutletData, selectedItem, itemSearch, hideZeroSales, itemTypeFilter]);
 
