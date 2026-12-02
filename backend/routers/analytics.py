@@ -834,4 +834,27 @@ def get_recipe_bom():
     return RecipeBOMParser.load_bom()
 
 
+@router.get("/fries-config")
+def get_fries_config():
+    """Return the default configurable Fries calculation parameters (in grams)."""
+    from dataclasses import asdict
+    from backend.analysis.fries_service import FriesConfig
+    return asdict(FriesConfig())
+
+
+@router.post("/fries-analysis")
+def run_fries_analysis(payload: dict):
+    """Calculate per-outlet Fries purchase, individual/combo sales, remaining stock, and variance."""
+    from backend.analysis.fries_service import FriesConfig, calculate_outlet_fries
+    cfg_raw = payload.get("config") or {}
+    cfg = FriesConfig(
+        pack_weight_grams=float(cfg_raw.get("pack_weight_grams", 2500.0)),
+        individual_loaded_grams=float(cfg_raw.get("individual_loaded_grams", 120.0)),
+        individual_actual_grams=float(cfg_raw.get("individual_actual_grams", 100.0)),
+        combo_grams=float(cfg_raw.get("combo_grams", 120.0)),
+    )
+    outlets = payload.get("outlets") or []
+    return calculate_outlet_fries(outlets, cfg)
+
+
 

@@ -6,6 +6,7 @@ import {
   ItemRow,
 } from '../context/UploadedDataContext';
 import { normalizeOutletStr, resolveCanonicalOutlet, isTotalRowLabel } from '../utils/outletFuzzy';
+import { FriesReconciliationSection } from '../components/FriesReconciliationSection';
 import {
   UploadCloud,
   Store,
@@ -1026,6 +1027,11 @@ export const CategoryUploadPage: React.FC = () => {
                 </table>
               </div>
             </div>
+          )}
+
+          {/* Fries Purchase & Sales Reconciliation */}
+          {selectedOutlet === '__ALL__' && activeData.outlets.length > 0 && (
+            <FriesReconciliationSection outlets={activeData.outlets} />
           )}
 
           {/* Outlet Summary KPIs */}
