@@ -48,6 +48,7 @@ export const CategoryUploadPage: React.FC = () => {
   const [showDateInput, setShowDateInput] = useState<boolean>(false);
   const [itemSearch, setItemSearch] = useState<string>('');
   const [hideZeroSales, setHideZeroSales] = useState<boolean>(false);
+  const [itemTypeFilter, setItemTypeFilter] = useState<'all' | 'sales' | 'purchase'>('all');
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -343,7 +344,9 @@ export const CategoryUploadPage: React.FC = () => {
     for (const o of activeData.outlets) {
       for (const it of o.items) {
         if (selectedItem !== '__ALL_ITEMS__' && it.name !== selectedItem) continue;
-        if (hideZeroSales && it.sales_qty === 0) continue;
+        if (itemTypeFilter === 'sales' && it.sales_qty === 0) continue;
+        if (itemTypeFilter === 'purchase' && it.purchase_packs === 0 && it.purchase_units === 0) continue;
+        if (hideZeroSales && it.sales_qty === 0 && it.purchase_units === 0) continue;
         if (
           q &&
           !o.outlet.toLowerCase().includes(q) &&
@@ -357,7 +360,7 @@ export const CategoryUploadPage: React.FC = () => {
       }
     }
     return rows;
-  }, [activeData, selectedOutlet, selectedItem, itemSearch, hideZeroSales]);
+  }, [activeData, selectedOutlet, selectedItem, itemSearch, hideZeroSales, itemTypeFilter]);
 
   const filteredItems = useMemo(() => {
     if (!activeOutletData) return [];
@@ -366,7 +369,9 @@ export const CategoryUploadPage: React.FC = () => {
       if (selectedItem !== '__ALL_ITEMS__' && selectedItem !== '__SUMMARY__' && item.name !== selectedItem) {
         return false;
       }
-      if (hideZeroSales && item.sales_qty === 0) return false;
+      if (itemTypeFilter === 'sales' && item.sales_qty === 0) return false;
+      if (itemTypeFilter === 'purchase' && item.purchase_packs === 0 && item.purchase_units === 0) return false;
+      if (hideZeroSales && item.sales_qty === 0 && item.purchase_units === 0) return false;
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
@@ -374,7 +379,7 @@ export const CategoryUploadPage: React.FC = () => {
         item.menu_ref.toLowerCase().includes(q)
       );
     });
-  }, [activeOutletData, selectedItem, itemSearch, hideZeroSales]);
+  }, [activeOutletData, selectedItem, itemSearch, hideZeroSales, itemTypeFilter]);
 
   const formatNum = (n: number) =>
     Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -803,17 +808,54 @@ export const CategoryUploadPage: React.FC = () => {
                     className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-4">
                   {selectedItem !== '__SUMMARY__' && (
-                    <label className="inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={hideZeroSales}
-                        onChange={(e) => setHideZeroSales(e.target.checked)}
-                        className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                      />
-                      <span>Hide 0-sales items</span>
-                    </label>
+                    <>
+                      <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-semibold">
+                        <button
+                          type="button"
+                          onClick={() => setItemTypeFilter('all')}
+                          className={`px-2.5 py-1 rounded-md transition-colors ${
+                            itemTypeFilter === 'all'
+                              ? 'bg-white text-slate-900 shadow-sm'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          All
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setItemTypeFilter('sales')}
+                          className={`px-2.5 py-1 rounded-md transition-colors ${
+                            itemTypeFilter === 'sales'
+                              ? 'bg-emerald-600 text-white shadow-sm'
+                              : 'text-slate-600 hover:text-emerald-700'
+                          }`}
+                        >
+                          Sales Only
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setItemTypeFilter('purchase')}
+                          className={`px-2.5 py-1 rounded-md transition-colors ${
+                            itemTypeFilter === 'purchase'
+                              ? 'bg-amber-600 text-white shadow-sm'
+                              : 'text-slate-600 hover:text-amber-700'
+                          }`}
+                        >
+                          Purchase Only
+                        </button>
+                      </div>
+                      <label className="inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={hideZeroSales}
+                          onChange={(e) => setHideZeroSales(e.target.checked)}
+                          className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                        />
+                        <span>Hide 0-qty items</span>
+                      </label>
+                    </>
                   )}
                   <span className="text-xs font-semibold text-slate-500">
                     {selectedItem === '__SUMMARY__'
@@ -1141,7 +1183,42 @@ export const CategoryUploadPage: React.FC = () => {
                     />
                   </div>
 
-                  <div className="flex items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setItemTypeFilter('all')}
+                        className={`px-2.5 py-1 rounded-md transition-colors ${
+                          itemTypeFilter === 'all'
+                            ? 'bg-white text-slate-900 shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setItemTypeFilter('sales')}
+                        className={`px-2.5 py-1 rounded-md transition-colors ${
+                          itemTypeFilter === 'sales'
+                            ? 'bg-emerald-600 text-white shadow-sm'
+                            : 'text-slate-600 hover:text-emerald-700'
+                        }`}
+                      >
+                        Sales Only
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setItemTypeFilter('purchase')}
+                        className={`px-2.5 py-1 rounded-md transition-colors ${
+                          itemTypeFilter === 'purchase'
+                            ? 'bg-amber-600 text-white shadow-sm'
+                            : 'text-slate-600 hover:text-amber-700'
+                          }`}
+                      >
+                        Purchase Only
+                      </button>
+                    </div>
                     <label className="inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer select-none">
                       <input
                         type="checkbox"
@@ -1149,7 +1226,7 @@ export const CategoryUploadPage: React.FC = () => {
                         onChange={(e) => setHideZeroSales(e.target.checked)}
                         className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                       />
-                      <span>Hide 0-sales items</span>
+                      <span>Hide 0-qty items</span>
                     </label>
                     <span className="text-xs font-semibold text-slate-500">
                       Showing {filteredItems.length} of {activeOutletData.items.length} items
@@ -1230,6 +1307,41 @@ export const CategoryUploadPage: React.FC = () => {
                         </tr>
                       )}
                     </tbody>
+                    {filteredItems.length > 0 && (() => {
+                      const totIndiv = filteredItems.reduce((s, r) => s + r.individual_sales, 0);
+                      const totCombo = filteredItems.reduce((s, r) => s + r.combo_sales, 0);
+                      const totSales = filteredItems.reduce((s, r) => s + r.sales_qty, 0);
+                      const totPacks = filteredItems.reduce((s, r) => s + r.purchase_packs, 0);
+                      const totUnits = filteredItems.reduce((s, r) => s + r.purchase_units, 0);
+                      const totRmd = totSales > 0 ? (totUnits / totSales) * 100 : 0;
+                      return (
+                        <tfoot className="bg-slate-100 border-t-2 border-slate-300 text-xs font-bold text-slate-900">
+                          <tr>
+                            <td colSpan={3} className="py-3 px-4 border-r border-slate-200">
+                              Grand Total ({filteredItems.length} items)
+                            </td>
+                            <td className="py-3 px-4 text-right text-slate-700">
+                              {formatNum(totIndiv)}
+                            </td>
+                            <td className="py-3 px-4 text-right text-purple-700">
+                              {formatNum(totCombo)}
+                            </td>
+                            <td className="py-3 px-4 text-right text-emerald-800 border-r border-slate-200">
+                              {formatNum(totSales)}
+                            </td>
+                            <td className="py-3 px-4 text-right text-slate-700">
+                              {formatNum(totPacks)}
+                            </td>
+                            <td className="py-3 px-4 text-right text-amber-800 border-r border-slate-200">
+                              {formatNum(totUnits)}
+                            </td>
+                            <td className="py-3 px-4 text-right text-slate-900">
+                              {totRmd.toFixed(2)}%
+                            </td>
+                          </tr>
+                        </tfoot>
+                      );
+                    })()}
                   </table>
                 </div>
               </div>
