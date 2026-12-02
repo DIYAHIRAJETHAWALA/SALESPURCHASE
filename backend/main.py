@@ -98,7 +98,7 @@ if os.path.exists(FRONTEND_DIST):
             return FileResponse(file_path)
         index_path = os.path.join(FRONTEND_DIST, "index.html")
         if os.path.exists(index_path):
-            return FileResponse(index_path)
+            return FileResponse(index_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
         return {"status": "Frontend not built yet. Run 'npm run build' in frontend directory."}
 else:
     @app.get("/")
