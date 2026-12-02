@@ -256,7 +256,7 @@ export const FriesReconciliationSection: React.FC<{ outlets: OutletData[] }> = (
           <thead className="sticky top-0 bg-slate-100 text-slate-700 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200 z-10">
             <tr>
               <th className="py-2.5 px-4">Outlet Name</th>
-              <th className="py-2.5 px-4 text-right">Purchased (Packs / g)</th>
+              <th className="py-2.5 px-4 text-right">Purchased (Packs / kg / g)</th>
               <th className="py-2.5 px-4 text-right">Indiv Sold (Plates)</th>
               <th className="py-2.5 px-4 text-right">Indiv Loaded (g)</th>
               <th className="py-2.5 px-4 text-right">Indiv Actual (g)</th>
@@ -271,8 +271,10 @@ export const FriesReconciliationSection: React.FC<{ outlets: OutletData[] }> = (
               <tr key={r.outlet} className="hover:bg-amber-50/30">
                 <td className="py-2.5 px-4 font-semibold text-slate-800">{r.outlet}</td>
                 <td className="py-2.5 px-4 text-right font-mono">
-                  <span className="font-bold text-amber-800">{r.purchased_packs}</span>
-                  <span className="text-slate-400 text-[10px] block">{r.purchased_grams.toLocaleString()} g</span>
+                  <span className="font-bold text-amber-800">{r.purchased_packs} pks</span>
+                  <span className="text-slate-600 text-[10px] block">
+                    {(r.purchased_grams / 1000).toFixed(2)} kg ({r.purchased_grams.toLocaleString()} g)
+                  </span>
                 </td>
                 <td className="py-2.5 px-4 text-right font-mono font-bold text-emerald-700">
                   {r.individual_plates.toLocaleString()}

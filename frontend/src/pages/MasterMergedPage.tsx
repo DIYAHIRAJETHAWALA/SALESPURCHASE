@@ -5,9 +5,10 @@ import {
 } from 'lucide-react';
 import { fetchMasterMergedTable, fetchOutletsList } from '../api';
 import { MasterMergedRow, MasterMergedResponse, Outlet } from '../types';
-import { useUploadedData, UploadResult } from '../context/UploadedDataContext';
+import { useUploadedData, UploadResult, OutletData, ItemRow } from '../context/UploadedDataContext';
 import { fuzzyOutletScore, isTotalRowLabel, normalizeOutletStr, resolveCanonicalOutlet } from '../utils/outletFuzzy';
 import { RecipeModal } from '../components/RecipeModal';
+import { FriesReconciliationSection } from '../components/FriesReconciliationSection';
 import { DEFAULT_OUTLETS } from '../utils/defaultOutlets';
 import {
   RecipeBomItem,
@@ -463,6 +464,58 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
     return map;
   }, [bomItems, useExcelFallback, excelRows, dbData, recipeOutlet]);
 
+  // Merged outlet data for Fries Purchase vs Sales Reconciliation in Food Items & Recipes
+  const mergedOutletsForFries = useMemo<OutletData[]>(() => {
+    if (datasets.length === 0) return [];
+    const outletMap = new Map<string, OutletData>();
+    for (const ds of datasets) {
+      for (const o of ds.outlets || []) {
+        if (!o.outlet || isTotalRowLabel(o.outlet)) continue;
+        const canonical = resolveCanonicalOutlet(o.outlet);
+        const key = normalizeOutletStr(canonical);
+        if (!key) continue;
+        if (outletMap.has(key)) {
+          const existing = outletMap.get(key)!;
+          const itemMap = new Map<string, ItemRow>();
+          for (const it of existing.items) {
+            itemMap.set(it.name.toLowerCase().trim(), { ...it });
+          }
+          for (const it of o.items || []) {
+            const ik = it.name.toLowerCase().trim();
+            if (itemMap.has(ik)) {
+              const cur = itemMap.get(ik)!;
+              cur.individual_sales += it.individual_sales || 0;
+              cur.combo_sales += it.combo_sales || 0;
+              cur.sales_qty += it.sales_qty || 0;
+              cur.purchase_packs += it.purchase_packs || 0;
+              cur.purchase_units += it.purchase_units || 0;
+            } else {
+              itemMap.set(ik, { ...it });
+            }
+          }
+          existing.items = Array.from(itemMap.values());
+          existing.summary.individual_sales += o.summary?.individual_sales || 0;
+          existing.summary.combo_sales += o.summary?.combo_sales || 0;
+          existing.summary.total_sales_qty += o.summary?.total_sales_qty || 0;
+          existing.summary.purchase_packs += o.summary?.purchase_packs || 0;
+          existing.summary.purchase_units += o.summary?.purchase_units || 0;
+        } else {
+          outletMap.set(key, {
+            outlet: canonical,
+            items: (o.items || []).map((it) => ({ ...it })),
+            summary: { ...o.summary },
+          });
+        }
+      }
+    }
+    const all = Array.from(outletMap.values());
+    if (recipeOutlet) {
+      const targetKey = normalizeOutletStr(resolveCanonicalOutlet(recipeOutlet));
+      return all.filter((o) => normalizeOutletStr(o.outlet) === targetKey);
+    }
+    return all;
+  }, [datasets, recipeOutlet]);
+
   return (
     <div className="p-8 space-y-6 max-w-7xl mx-auto">
       {/* Top Banner & Header */}
@@ -675,6 +728,11 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
           </table>
         </div>
       </div>
+
+      {/* Fries Purchase vs Sales Reconciliation */}
+      {mergedOutletsForFries.length > 0 && (
+        <FriesReconciliationSection outlets={mergedOutletsForFries} />
+      )}
 
       {modalRecipe && (() => {
         const m = modalRecipe.recipe ? outletMetricsMap.get(modalRecipe.recipe.name) : undefined;
