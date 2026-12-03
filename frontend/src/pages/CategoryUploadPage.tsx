@@ -6,13 +6,8 @@ import {
   ItemRow,
 } from '../context/UploadedDataContext';
 import { normalizeOutletStr, resolveCanonicalOutlet, isTotalRowLabel } from '../utils/outletFuzzy';
+import { isCoreFoodItem } from '../utils/coreFoodFilter';
 import { FriesReconciliationSection } from '../components/FriesReconciliationSection';
-import {
-  CORE_MENU_CATEGORIES,
-  CoreMenuCategory,
-  getCoreMenuCategories,
-  isCoreMenuItem,
-} from '../utils/coreMenuFilter';
 import {
   UploadCloud,
   Store,
@@ -47,8 +42,6 @@ export const CategoryUploadPage: React.FC = () => {
     datasets.length > 0 ? '__ALL__' : ''
   );
   const [selectedItem, setSelectedItem] = useState<string>('__SUMMARY__');
-  const [coreMenuOnly, setCoreMenuOnly] = useState<boolean>(true);
-  const [coreCategory, setCoreCategory] = useState<string>('__ALL__');
   // Date / period controls
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
@@ -57,6 +50,7 @@ export const CategoryUploadPage: React.FC = () => {
   const [itemSearch, setItemSearch] = useState<string>('');
   const [hideZeroSales, setHideZeroSales] = useState<boolean>(false);
   const [itemTypeFilter, setItemTypeFilter] = useState<'all' | 'sales' | 'purchase'>('all');
+  const [coreItemsOnly, setCoreItemsOnly] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -193,8 +187,35 @@ export const CategoryUploadPage: React.FC = () => {
     } as unknown as UploadResult;
   }, [datasets]);
 
-  // Active data: merged or single file
-  const activeData = activeCategoryIdx === -1 ? mergedData : data;
+  // Active data: merged or single file, filtered to Core 7 Food Items when enabled
+  const rawActiveData = activeCategoryIdx === -1 ? mergedData : data;
+  const activeData = useMemo(() => {
+    if (!rawActiveData || !coreItemsOnly) return rawActiveData;
+    const filteredOutlets = rawActiveData.outlets.map((o) => {
+      const items = o.items.filter((it) => isCoreFoodItem(it.name));
+      const individual_sales = items.reduce((s, r) => s + (r.individual_sales || 0), 0);
+      const combo_sales = items.reduce((s, r) => s + (r.combo_sales || 0), 0);
+      const total_sales_qty = items.reduce((s, r) => s + (r.sales_qty || 0), 0);
+      const purchase_packs = items.reduce((s, r) => s + (r.purchase_packs || 0), 0);
+      const purchase_units = items.reduce((s, r) => s + (r.purchase_units || 0), 0);
+      const rmd_pct =
+        purchase_units > 0 ? Math.round((total_sales_qty / purchase_units) * 10000) / 100 : 0;
+      return {
+        ...o,
+        items,
+        summary: {
+          ...o.summary,
+          individual_sales,
+          combo_sales,
+          total_sales_qty,
+          purchase_packs,
+          purchase_units,
+          rmd_pct,
+        },
+      };
+    });
+    return { ...rawActiveData, outlets: filteredOutlets };
+  }, [rawActiveData, coreItemsOnly]);
 
   const outletAmountMap = useMemo(() => {
     const map = new Map<string, { salesAmt: number; purchAmt: number }>();
@@ -319,19 +340,14 @@ export const CategoryUploadPage: React.FC = () => {
     const names: string[] = [];
     for (const o of activeData.outlets) {
       for (const it of o.items) {
-        if (isJunkItemName(it.name)) continue;
-        if (coreMenuOnly && !isCoreMenuItem(it.name)) continue;
-        if (coreCategory !== '__ALL__' && !getCoreMenuCategories(it.name).includes(coreCategory as CoreMenuCategory)) {
-          continue;
-        }
-        if (!seen.has(it.name)) {
+        if (!isJunkItemName(it.name) && !seen.has(it.name)) {
           seen.add(it.name);
           names.push(it.name);
         }
       }
     }
     return names;
-  }, [activeData, coreMenuOnly, coreCategory]);
+  }, [activeData]);
 
   const activeOutletData = useMemo(() => {
     if (!activeData || !selectedOutlet || selectedOutlet === '__ALL__') return null;
@@ -356,10 +372,6 @@ export const CategoryUploadPage: React.FC = () => {
     const rows: Array<{ outlet: string; item: ItemRow }> = [];
     for (const o of activeData.outlets) {
       for (const it of o.items) {
-        if (coreMenuOnly && !isCoreMenuItem(it.name)) continue;
-        if (coreCategory !== '__ALL__' && !getCoreMenuCategories(it.name).includes(coreCategory as CoreMenuCategory)) {
-          continue;
-        }
         if (selectedItem !== '__ALL_ITEMS__' && it.name !== selectedItem) continue;
         if (itemTypeFilter === 'sales' && it.sales_qty === 0) continue;
         if (itemTypeFilter === 'purchase' && it.purchase_packs === 0 && it.purchase_units === 0) continue;
@@ -382,16 +394,12 @@ export const CategoryUploadPage: React.FC = () => {
       if (aHasP !== bHasP) return bHasP - aHasP;
       return b.item.purchase_units - a.item.purchase_units || b.item.purchase_packs - a.item.purchase_packs;
     });
-  }, [activeData, selectedOutlet, selectedItem, itemSearch, hideZeroSales, itemTypeFilter, coreMenuOnly, coreCategory]);
+  }, [activeData, selectedOutlet, selectedItem, itemSearch, hideZeroSales, itemTypeFilter]);
 
   const filteredItems = useMemo(() => {
     if (!activeOutletData) return [];
     const q = itemSearch.trim().toLowerCase();
     const list = activeOutletData.items.filter((item) => {
-      if (coreMenuOnly && !isCoreMenuItem(item.name)) return false;
-      if (coreCategory !== '__ALL__' && !getCoreMenuCategories(item.name).includes(coreCategory as CoreMenuCategory)) {
-        return false;
-      }
       if (selectedItem !== '__ALL_ITEMS__' && selectedItem !== '__SUMMARY__' && item.name !== selectedItem) {
         return false;
       }
@@ -411,7 +419,7 @@ export const CategoryUploadPage: React.FC = () => {
       if (aHasP !== bHasP) return bHasP - aHasP;
       return b.purchase_units - a.purchase_units || b.purchase_packs - a.purchase_packs;
     });
-  }, [activeOutletData, selectedItem, itemSearch, hideZeroSales, itemTypeFilter, coreMenuOnly, coreCategory]);
+  }, [activeOutletData, selectedItem, itemSearch, hideZeroSales, itemTypeFilter]);
 
   const formatNum = (n: number) =>
     Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -841,6 +849,22 @@ export const CategoryUploadPage: React.FC = () => {
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-4">
+                  <label
+                    className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer select-none transition-colors ${
+                      coreItemsOnly
+                        ? 'bg-indigo-50 border-indigo-300 text-indigo-800'
+                        : 'bg-slate-50 border-slate-200 text-slate-600'
+                    }`}
+                    title="Show only Cold Coffee (Small/Big/Bigger + Combos), Cold Chocolate (+ Combos), Burger (+ Combos), Sandwich (+ Combos), Pizza (+ Combos), French Fries (+ Combos), and Garlic Bread"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={coreItemsOnly}
+                      onChange={(e) => setCoreItemsOnly(e.target.checked)}
+                      className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span>Core 7 Food Items Only</span>
+                  </label>
                   {selectedItem !== '__SUMMARY__' && (
                     <>
                       <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-semibold">
@@ -878,26 +902,6 @@ export const CategoryUploadPage: React.FC = () => {
                           Purchase Only
                         </button>
                       </div>
-                      <select
-                        value={coreCategory}
-                        onChange={(e) => setCoreCategory(e.target.value)}
-                        className="px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-slate-50 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        title="Filter by core food category"
-                      >
-                        <option value="__ALL__">All 7 Core Categories</option>
-                        {CORE_MENU_CATEGORIES.map((cat) => (
-                          <option key={cat} value={cat}>{cat}</option>
-                        ))}
-                      </select>
-                      <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={coreMenuOnly}
-                          onChange={(e) => setCoreMenuOnly(e.target.checked)}
-                          className="rounded border-blue-300 text-blue-600 focus:ring-blue-500"
-                        />
-                        <span>Core Menu Only</span>
-                      </label>
                       <label className="inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer select-none">
                         <input
                           type="checkbox"
@@ -1393,26 +1397,6 @@ export const CategoryUploadPage: React.FC = () => {
                         Purchase Only
                       </button>
                     </div>
-                    <select
-                      value={coreCategory}
-                      onChange={(e) => setCoreCategory(e.target.value)}
-                      className="px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-slate-50 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      title="Filter by core food category"
-                    >
-                      <option value="__ALL__">All 7 Core Categories</option>
-                      {CORE_MENU_CATEGORIES.map((cat) => (
-                        <option key={cat} value={cat}>{cat}</option>
-                      ))}
-                    </select>
-                    <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={coreMenuOnly}
-                        onChange={(e) => setCoreMenuOnly(e.target.checked)}
-                        className="rounded border-blue-300 text-blue-600 focus:ring-blue-500"
-                      />
-                      <span>Core Menu Only</span>
-                    </label>
                     <label className="inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer select-none">
                       <input
                         type="checkbox"

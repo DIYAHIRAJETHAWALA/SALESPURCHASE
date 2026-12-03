@@ -13,12 +13,6 @@ import {
   Tag,
   Check,
 } from 'lucide-react';
-import {
-  CORE_MENU_CATEGORIES,
-  CoreMenuCategory,
-  getCoreMenuCategories,
-  isCoreMenuItem,
-} from '../utils/coreMenuFilter';
 
 interface DataRecord {
   sheet: string;
@@ -96,13 +90,11 @@ export const PurchaseSalesAnalysisPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ViewTab>('analysis');
 
   // Filters
-  const [selectedItem, setSelectedItem] = useState<string>('__ALL__');
+  const [selectedItem, setSelectedItem] = useState<string>('All Items (Financial RM%)');
   const [selectedOutlet, setSelectedOutlet] = useState<string>('__ALL__');
   const [selectedPeriod, setSelectedPeriod] = useState<string>('__ALL__');
   const [outletSearch, setOutletSearch] = useState<string>('');
   const [itemSearch, setItemSearch] = useState<string>('');
-  const [coreMenuOnly, setCoreMenuOnly] = useState<boolean>(true);
-  const [coreCategory, setCoreCategory] = useState<string>('__ALL__');
 
   // Coffee/Chocolate filter
   const [coffeeFilter, setCoffeeFilter] = useState<string>('__COFFEE_ALL__');
@@ -111,28 +103,20 @@ export const PurchaseSalesAnalysisPage: React.FC = () => {
   const [aliasDraft, setAliasDraft] = useState<Record<string, string>>({});
   const [aliasSearch, setAliasSearch] = useState<string>('');
   const [aliasSavedMsg, setAliasSavedMsg] = useState<string>('');
-  const [fetchError, setFetchError] = useState<string>('');
 
   const loadData = (force = false) => {
     if (force) setRefreshing(true);
     else setLoading(true);
-    setFetchError('');
     fetch(`/api/analytics/data-xlsx${force ? '?refresh=true' : ''}`)
-      .then(async (res) => {
-        if (!res.ok) {
-          const text = await res.text().catch(() => '');
-          throw new Error(`HTTP ${res.status}${text ? `: ${text.slice(0, 200)}` : ''}`);
-        }
-        return res.json();
-      })
+      .then((res) => res.json())
       .then((json: DataXlsxResponse) => {
         setData(json);
         setAliasDraft(json.aliases || {});
+        if (json.items && json.items.length > 0 && !json.items.includes(selectedItem)) {
+          setSelectedItem(json.items[0]);
+        }
       })
-      .catch((err: unknown) => {
-        const msg = err instanceof Error ? err.message : 'Network error';
-        setFetchError(`Failed to load DATA.xlsx (${msg}). If the server is starting up or deploying on Render, wait a few seconds and click Retry.`);
-      })
+      .catch(() => {})
       .finally(() => {
         setLoading(false);
         setRefreshing(false);
@@ -147,14 +131,8 @@ export const PurchaseSalesAnalysisPage: React.FC = () => {
   const availableItems = useMemo(() => {
     if (!data) return [];
     const q = itemSearch.trim().toLowerCase();
-    return data.items.filter((it) => {
-      if (coreMenuOnly && !isCoreMenuItem(it)) return false;
-      if (coreCategory !== '__ALL__' && !getCoreMenuCategories(it).includes(coreCategory as CoreMenuCategory)) {
-        return false;
-      }
-      return q ? it.toLowerCase().includes(q) : true;
-    });
-  }, [data, itemSearch, coreMenuOnly, coreCategory]);
+    return data.items.filter((it) => (q ? it.toLowerCase().includes(q) : true));
+  }, [data, itemSearch]);
 
   // Filtered records for main Analysis tab
   const filteredRecords = useMemo(() => {
@@ -162,10 +140,6 @@ export const PurchaseSalesAnalysisPage: React.FC = () => {
     const oq = outletSearch.trim().toLowerCase();
     const iq = itemSearch.trim().toLowerCase();
     return data.records.filter((r) => {
-      if (coreMenuOnly && !isCoreMenuItem(r.item)) return false;
-      if (coreCategory !== '__ALL__' && !getCoreMenuCategories(r.item).includes(coreCategory as CoreMenuCategory)) {
-        return false;
-      }
       if (selectedItem !== '__ALL__' && r.item !== selectedItem) return false;
       if (selectedOutlet !== '__ALL__' && r.outlet !== selectedOutlet) return false;
       if (selectedPeriod !== '__ALL__' && r.period !== selectedPeriod) return false;
@@ -173,7 +147,7 @@ export const PurchaseSalesAnalysisPage: React.FC = () => {
       if (iq && !r.item.toLowerCase().includes(iq)) return false;
       return true;
     });
-  }, [data, selectedItem, selectedOutlet, selectedPeriod, outletSearch, itemSearch, coreMenuOnly, coreCategory]);
+  }, [data, selectedItem, selectedOutlet, selectedPeriod, outletSearch, itemSearch]);
 
   // Distinct periods present in filteredRecords (for period mismatch warning)
   const activePeriodsInView = useMemo(() => {
@@ -347,15 +321,8 @@ export const PurchaseSalesAnalysisPage: React.FC = () => {
   if (!data || data.error) {
     return (
       <div className="p-8 max-w-4xl mx-auto">
-        <div className="bg-rose-50 border border-rose-200 rounded-xl p-5 text-rose-800 text-sm flex items-center justify-between gap-4">
-          <span>{data?.error || fetchError || 'Failed to load DATA.xlsx'}</span>
-          <button
-            type="button"
-            onClick={() => loadData(true)}
-            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg whitespace-nowrap"
-          >
-            Retry
-          </button>
+        <div className="bg-rose-50 border border-rose-200 rounded-xl p-5 text-rose-800 text-sm">
+          {data?.error || 'Failed to load DATA.xlsx'}
         </div>
       </div>
     );
@@ -433,58 +400,21 @@ export const PurchaseSalesAnalysisPage: React.FC = () => {
       {activeTab !== 'aliases' && (
         <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {activeTab === 'analysis' && (
-            <>
-              <div>
-                <label className="text-[10px] font-bold uppercase text-slate-500 flex items-center gap-1 mb-1">
-                  <Tag className="w-3 h-3 text-indigo-600" /> Core Category
-                </label>
-                <div className="flex items-center gap-1.5">
-                  <select
-                    value={coreCategory}
-                    onChange={(e) => {
-                      setCoreCategory(e.target.value);
-                      setSelectedItem('__ALL__');
-                    }}
-                    className="w-full px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="__ALL__">{coreMenuOnly ? 'All 7 Core Categories' : 'All Categories'}</option>
-                    {CORE_MENU_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>{cat}</option>
-                    ))}
-                  </select>
-                  <label
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-1.5 rounded-lg cursor-pointer select-none whitespace-nowrap"
-                    title="Show only Cold Coffee, Cold Chocolate, Burger, Sandwich, Pizza, French Fries & Garlic Bread (with combos)"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={coreMenuOnly}
-                      onChange={(e) => {
-                        setCoreMenuOnly(e.target.checked);
-                        setSelectedItem('__ALL__');
-                      }}
-                      className="rounded border-blue-300 text-blue-600 focus:ring-blue-500"
-                    />
-                    <span>Core 7</span>
-                  </label>
-                </div>
-              </div>
-              <div>
-                <label className="text-[10px] font-bold uppercase text-slate-500 flex items-center gap-1 mb-1">
-                  <Package className="w-3 h-3 text-blue-600" /> Select Food Item
-                </label>
-                <select
-                  value={selectedItem}
-                  onChange={(e) => setSelectedItem(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="__ALL__">All Food Items ({availableItems.length})</option>
-                  {availableItems.map((it) => (
-                    <option key={it} value={it}>{it}</option>
-                  ))}
-                </select>
-              </div>
-            </>
+            <div>
+              <label className="text-[10px] font-bold uppercase text-slate-500 flex items-center gap-1 mb-1">
+                <Package className="w-3 h-3 text-blue-600" /> Select Food Item
+              </label>
+              <select
+                value={selectedItem}
+                onChange={(e) => setSelectedItem(e.target.value)}
+                className="w-full px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="__ALL__">All Food Items ({data.items.length})</option>
+                {availableItems.map((it) => (
+                  <option key={it} value={it}>{it}</option>
+                ))}
+              </select>
+            </div>
           )}
 
           {activeTab === 'coffee' && (

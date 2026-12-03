@@ -501,6 +501,14 @@ def _parse_coffee_chocolate_sheet(ws, aliases: Dict[str, str], rates: Dict[str, 
                 if m:
                     rate = float(m.group(1))
 
+            display_item = item_name.strip().title()
+            if low == "coffee 25":
+                display_item = "Cold Coffee 25 (Small)"
+            elif low == "coffee 30":
+                display_item = "Cold Coffee 30 (Big)"
+            elif low == "coffee 35":
+                display_item = "Cold Coffee 35 (Bigger)"
+
             for c_idx, raw_out, out in outlet_cols:
                 qty = _to_float(ws.cell(rr, c_idx).value)
                 if qty is None:
@@ -508,7 +516,7 @@ def _parse_coffee_chocolate_sheet(ws, aliases: Dict[str, str], rates: Dict[str, 
                 records.append({
                     "sheet": "COFFEE %",
                     "period": period,
-                    "item": item_name.strip().title(),
+                    "item": display_item,
                     "category": cat,
                     "outlet_raw": raw_out,
                     "outlet": out,

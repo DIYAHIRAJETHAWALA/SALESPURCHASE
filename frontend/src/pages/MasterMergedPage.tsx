@@ -7,6 +7,7 @@ import { fetchMasterMergedTable, fetchOutletsList } from '../api';
 import { MasterMergedRow, MasterMergedResponse, Outlet } from '../types';
 import { useUploadedData, UploadResult, OutletData, ItemRow } from '../context/UploadedDataContext';
 import { fuzzyOutletScore, isTotalRowLabel, normalizeOutletStr, resolveCanonicalOutlet } from '../utils/outletFuzzy';
+import { isCoreFoodItem } from '../utils/coreFoodFilter';
 import { RecipeModal } from '../components/RecipeModal';
 import { FriesReconciliationSection } from '../components/FriesReconciliationSection';
 import { DEFAULT_OUTLETS } from '../utils/defaultOutlets';
@@ -33,6 +34,7 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [dateFilter, setDateFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<string>('outlet_name');
+  const [coreItemsOnly, setCoreItemsOnly] = useState<boolean>(true);
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [page, setPage] = useState<number>(1);
   const pageSize = 50;
@@ -114,6 +116,7 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
           if (!o.outlet || isTotalRowLabel(o.outlet)) continue;
           if (o.items && o.items.length > 0) {
             for (const it of o.items) {
+              if (coreItemsOnly && !isCoreFoodItem(it.name)) continue;
               const sq = it.sales_qty ?? 0;
               const pq = it.purchase_units ?? 0;
               const matchedRecipe = sq > 0 ? findMatchingRecipe(it.name, bomItems) : null;
@@ -180,6 +183,7 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
             if (!outletName || isTotalRowLabel(outletName) || /^[\d.,\-%]+$/.test(outletName)) continue;
             headers.forEach((h, cIdx) => {
               if (cIdx === outletColIdx || !h) return;
+              if (coreItemsOnly && !isCoreFoodItem(h)) return;
               const num = parseFloat(String(r[cIdx] ?? '').replace(/,/g, ''));
               if (isNaN(num)) return;
               rows.push({
@@ -202,7 +206,7 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
       }
     }
     return rows;
-  }, [datasets, bomItems]);
+  }, [datasets, bomItems, coreItemsOnly]);
 
   const hasUploadedExcel = excelRows.length > 0;
   const useExcelFallback = hasUploadedExcel || hideDbTotals;
@@ -426,9 +430,10 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
             : true
         )
       : (dbData?.rows || []).filter((r) =>
-          recipeOutlet
+          (coreItemsOnly ? isCoreFoodItem(r.item_name) : true) &&
+          (recipeOutlet
             ? normalizeOutletStr(r.outlet_name) === normalizeOutletStr(recipeOutlet)
-            : true
+            : true)
         );
 
     const aggByRecipe = new Map<string, { qty: number; amt: number }>();
