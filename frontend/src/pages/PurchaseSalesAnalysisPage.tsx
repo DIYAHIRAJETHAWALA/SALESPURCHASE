@@ -111,17 +111,28 @@ export const PurchaseSalesAnalysisPage: React.FC = () => {
   const [aliasDraft, setAliasDraft] = useState<Record<string, string>>({});
   const [aliasSearch, setAliasSearch] = useState<string>('');
   const [aliasSavedMsg, setAliasSavedMsg] = useState<string>('');
+  const [fetchError, setFetchError] = useState<string>('');
 
   const loadData = (force = false) => {
     if (force) setRefreshing(true);
     else setLoading(true);
+    setFetchError('');
     fetch(`/api/analytics/data-xlsx${force ? '?refresh=true' : ''}`)
-      .then((res) => res.json())
+      .then(async (res) => {
+        if (!res.ok) {
+          const text = await res.text().catch(() => '');
+          throw new Error(`HTTP ${res.status}${text ? `: ${text.slice(0, 200)}` : ''}`);
+        }
+        return res.json();
+      })
       .then((json: DataXlsxResponse) => {
         setData(json);
         setAliasDraft(json.aliases || {});
       })
-      .catch(() => {})
+      .catch((err: unknown) => {
+        const msg = err instanceof Error ? err.message : 'Network error';
+        setFetchError(`Failed to load DATA.xlsx (${msg}). If the server is starting up or deploying on Render, wait a few seconds and click Retry.`);
+      })
       .finally(() => {
         setLoading(false);
         setRefreshing(false);
@@ -336,8 +347,15 @@ export const PurchaseSalesAnalysisPage: React.FC = () => {
   if (!data || data.error) {
     return (
       <div className="p-8 max-w-4xl mx-auto">
-        <div className="bg-rose-50 border border-rose-200 rounded-xl p-5 text-rose-800 text-sm">
-          {data?.error || 'Failed to load DATA.xlsx'}
+        <div className="bg-rose-50 border border-rose-200 rounded-xl p-5 text-rose-800 text-sm flex items-center justify-between gap-4">
+          <span>{data?.error || fetchError || 'Failed to load DATA.xlsx'}</span>
+          <button
+            type="button"
+            onClick={() => loadData(true)}
+            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg whitespace-nowrap"
+          >
+            Retry
+          </button>
         </div>
       </div>
     );
