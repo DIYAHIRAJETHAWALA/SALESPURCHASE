@@ -226,6 +226,29 @@ export const CategoryUploadPage: React.FC = () => {
     return { ...rawActiveData, outlets: filteredOutlets };
   }, [rawActiveData, coreItemsOnly, selectedFoodCategory]);
 
+  // Keep selectedItem valid whenever activeData, category, or outlet changes
+  React.useEffect(() => {
+    if (!activeData) return;
+    if (selectedItem === '__SUMMARY__' && selectedOutlet !== '__ALL__') {
+      setSelectedItem('__ALL_ITEMS__');
+      return;
+    }
+    if (selectedItem === '__ALL_ITEMS__' && selectedOutlet === '__ALL__') {
+      return;
+    }
+    if (selectedItem !== '__SUMMARY__' && selectedItem !== '__ALL_ITEMS__') {
+      const existsInCurrent =
+        selectedOutlet === '__ALL__'
+          ? activeData.outlets.some((o) => o.items.some((it) => it.name === selectedItem))
+          : activeData.outlets
+              .find((o) => o.outlet === selectedOutlet)
+              ?.items.some((it) => it.name === selectedItem);
+      if (!existsInCurrent) {
+        setSelectedItem(selectedOutlet === '__ALL__' ? '__SUMMARY__' : '__ALL_ITEMS__');
+      }
+    }
+  }, [activeData, selectedOutlet, selectedItem]);
+
   const outletAmountMap = useMemo(() => {
     const map = new Map<string, { salesAmt: number; purchAmt: number }>();
     if (!activeData) return map;
@@ -657,7 +680,10 @@ export const CategoryUploadPage: React.FC = () => {
               </span>
               <button
                 type="button"
-                onClick={() => setSelectedFoodCategory('__ALL__')}
+                onClick={() => {
+                  setSelectedFoodCategory('__ALL__');
+                  setSelectedItem(selectedOutlet === '__ALL__' ? '__SUMMARY__' : '__ALL_ITEMS__');
+                }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
                   selectedFoodCategory === '__ALL__'
                     ? 'bg-slate-900 text-white shadow-sm'
@@ -672,9 +698,7 @@ export const CategoryUploadPage: React.FC = () => {
                   type="button"
                   onClick={() => {
                     setSelectedFoodCategory(cat);
-                    if (selectedOutlet === '__ALL__' && selectedItem === '__SUMMARY__') {
-                      setSelectedItem('__ALL_ITEMS__');
-                    }
+                    setSelectedItem('__ALL_ITEMS__');
                   }}
                   className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
                     selectedFoodCategory === cat
