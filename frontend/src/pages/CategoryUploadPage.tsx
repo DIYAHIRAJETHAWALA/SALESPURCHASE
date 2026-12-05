@@ -998,8 +998,29 @@ export const CategoryUploadPage: React.FC = () => {
               {selectedItem !== '__SUMMARY__' && itemTypeFilter === 'all' ? (() => {
                 const salesRows = filteredAllOutletItems.filter(({ item }) => item.sales_qty > 0);
                 const purchRows = filteredAllOutletItems.filter(({ item }) => item.purchase_packs > 0 || item.purchase_units > 0);
+                const totalS = salesRows.reduce((s, r) => s + r.item.sales_qty, 0);
+                const totalP = purchRows.reduce((s, r) => s + r.item.purchase_units, 0);
+                const diffQty = totalP - totalS;
                 return (
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-4 bg-slate-50/60">
+                  <div className="p-4 bg-slate-50/60 space-y-3">
+                    {/* Filtered Sales vs Purchase Difference Bar */}
+                    <div className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+                      <div className="flex flex-wrap items-center gap-5 text-xs font-bold">
+                        <span className="text-slate-600">
+                          Total Sales Qty: <span className="text-emerald-700 font-extrabold text-sm">{formatNum(totalS)}</span>
+                        </span>
+                        <span className="text-slate-600">
+                          Total Purchase Units: <span className="text-amber-700 font-extrabold text-sm">{formatNum(totalP)}</span>
+                        </span>
+                        <span className="text-slate-600">
+                          Difference (Purch − Sales):{' '}
+                          <span className={`font-extrabold text-sm ${diffQty >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                            {diffQty > 0 ? `+${formatNum(diffQty)}` : formatNum(diffQty)}
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     {/* Left: Sales Items */}
                     <div className="bg-white border border-blue-200 rounded-xl overflow-hidden shadow-sm">
                       <div className="px-4 py-2.5 bg-blue-50/80 border-b border-blue-200 flex items-center justify-between">
@@ -1111,6 +1132,7 @@ export const CategoryUploadPage: React.FC = () => {
                       </div>
                     </div>
                   </div>
+                  </div>
                 );
               })() : (
               <div className="overflow-x-auto">
@@ -1141,6 +1163,9 @@ export const CategoryUploadPage: React.FC = () => {
                       </th>
                       <th colSpan={3} className="py-2 px-4 text-center bg-amber-50/70 text-amber-800 border-b border-r border-slate-200">
                         Purchase
+                      </th>
+                      <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-slate-50 border-r border-slate-200">
+                        Diff (P − S)
                       </th>
                       <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-slate-50 border-r border-slate-200">
                         RMD %
@@ -1215,6 +1240,14 @@ export const CategoryUploadPage: React.FC = () => {
                                   ? `₹${outletAmountMap.get(o.outlet)!.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
                                   : '—'}
                               </td>
+                              {(() => {
+                                const diff = o.summary.purchase_units - o.summary.total_sales_qty;
+                                return (
+                                  <td className={`py-3 px-4 text-right font-bold border-r border-slate-100 ${diff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                                    {diff > 0 ? `+${formatNum(diff)}` : formatNum(diff)}
+                                  </td>
+                                );
+                              })()}
                               <td className="py-3 px-4 text-right font-bold text-slate-900 border-r border-slate-100">
                                 {o.summary.rmd_pct.toFixed(2)}%
                               </td>
@@ -1283,6 +1316,14 @@ export const CategoryUploadPage: React.FC = () => {
                                 return p > 0 && item.purchase_units > 0 ? `₹${(p * item.purchase_units).toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—';
                               })()}
                             </td>
+                            {(() => {
+                              const diff = item.purchase_units - item.sales_qty;
+                              return (
+                                <td className={`py-3 px-4 text-right font-bold border-r border-slate-100 ${diff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                                  {diff > 0 ? `+${formatNum(diff)}` : formatNum(diff)}
+                                </td>
+                              );
+                            })()}
                             <td className="py-3 px-4 text-right font-bold text-slate-900">
                               {item.rmd_pct.toFixed(2)}%
                             </td>
@@ -1318,6 +1359,14 @@ export const CategoryUploadPage: React.FC = () => {
                         <td className="py-3 px-4 text-right font-mono text-amber-200 border-r border-slate-700">
                           {mergedTotals.purchAmt > 0 ? `₹${mergedTotals.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—'}
                         </td>
+                        {(() => {
+                          const diff = mergedTotals.purchQty - mergedTotals.salesQty;
+                          return (
+                            <td className={`py-3 px-4 text-right font-mono border-r border-slate-700 ${diff >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
+                              {diff > 0 ? `+${formatNum(diff)}` : formatNum(diff)}
+                            </td>
+                          );
+                        })()}
                         <td className="py-3 px-4 text-right font-mono text-indigo-300 border-r border-slate-700">
                           {mergedTotals.rmdPct.toFixed(2)}%
                         </td>
@@ -1341,7 +1390,7 @@ export const CategoryUploadPage: React.FC = () => {
           {/* Outlet Summary KPIs */}
           {activeOutletData && (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-4">
                 <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
                     <span>Individual Sales</span>
@@ -1391,6 +1440,20 @@ export const CategoryUploadPage: React.FC = () => {
                     {formatNum(activeOutletData.summary.purchase_units)}
                   </div>
                 </div>
+
+                {(() => {
+                  const diff = activeOutletData.summary.purchase_units - activeOutletData.summary.total_sales_qty;
+                  return (
+                    <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                      <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
+                        <span>Diff (Purch − Sales)</span>
+                      </div>
+                      <div className={`text-2xl font-bold mt-2 ${diff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                        {diff > 0 ? `+${formatNum(diff)}` : formatNum(diff)}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
@@ -1489,8 +1552,28 @@ export const CategoryUploadPage: React.FC = () => {
                 {itemTypeFilter === 'all' ? (() => {
                   const salesItems = filteredItems.filter((it) => it.sales_qty > 0);
                   const purchItems = filteredItems.filter((it) => it.purchase_packs > 0 || it.purchase_units > 0);
+                  const totalS = salesItems.reduce((s, r) => s + r.sales_qty, 0);
+                  const totalP = purchItems.reduce((s, r) => s + r.purchase_units, 0);
+                  const diffQty = totalP - totalS;
                   return (
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-4 bg-slate-50/60">
+                    <div className="p-4 bg-slate-50/60 space-y-3">
+                      <div className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+                        <div className="flex flex-wrap items-center gap-5 text-xs font-bold">
+                          <span className="text-slate-600">
+                            Filtered Sales Qty: <span className="text-emerald-700 font-extrabold text-sm">{formatNum(totalS)}</span>
+                          </span>
+                          <span className="text-slate-600">
+                            Filtered Purchase Units: <span className="text-amber-700 font-extrabold text-sm">{formatNum(totalP)}</span>
+                          </span>
+                          <span className="text-slate-600">
+                            Difference (Purch − Sales):{' '}
+                            <span className={`font-extrabold text-sm ${diffQty >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                              {diffQty > 0 ? `+${formatNum(diffQty)}` : formatNum(diffQty)}
+                            </span>
+                          </span>
+                        </div>
+                      </div>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       {/* Left: Sales Items */}
                       <div className="bg-white border border-blue-200 rounded-xl overflow-hidden shadow-sm">
                         <div className="px-4 py-2.5 bg-blue-50/80 border-b border-blue-200 flex items-center justify-between">
@@ -1587,6 +1670,7 @@ export const CategoryUploadPage: React.FC = () => {
                           </table>
                         </div>
                       </div>
+                    </div>
                     </div>
                   );
                 })() : (
