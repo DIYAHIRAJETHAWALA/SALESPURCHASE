@@ -152,3 +152,12 @@ class OutletMappingHistory(Base):
     action = Column(String(50), nullable=False)  # 'auto_matched', 'user_confirmed', 'reassigned', 'merged'
     notes = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class PersistedDatasetStore(Base):
+    __tablename__ = "persisted_dataset_store"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    store_key = Column(String(100), unique=True, nullable=False, index=True)
+    payload_json = Column(Text, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

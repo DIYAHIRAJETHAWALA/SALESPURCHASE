@@ -4,7 +4,11 @@ import re
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 import openpyxl
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+from backend.database import get_db
+from backend.models import PersistedDatasetStore
 from backend.parsers.manager import ParserManager
 from backend.parsers.recipe_bom import RecipeBOMParser
 from backend.parsers.base import is_excluded_name
@@ -538,3 +542,39 @@ async def upload_excel(
         "outlets": [outlets_map[name] for name in outlet_order],
         "raw_sheets": raw_sheets,
     }
+
+
+class SavedDatasetsPayload(BaseModel):
+    datasets: list
+
+
+@router.get("/saved")
+def get_saved_datasets(db: Session = Depends(get_db)):
+    row = (
+        db.query(PersistedDatasetStore)
+        .filter(PersistedDatasetStore.store_key == "uploaded_datasets")
+        .first()
+    )
+    if not row or not row.payload_json:
+        return {"datasets": []}
+    try:
+        return {"datasets": json.loads(row.payload_json)}
+    except Exception:
+        return {"datasets": []}
+
+
+@router.put("/saved")
+def put_saved_datasets(payload: SavedDatasetsPayload, db: Session = Depends(get_db)):
+    serialized = json.dumps(payload.datasets)
+    row = (
+        db.query(PersistedDatasetStore)
+        .filter(PersistedDatasetStore.store_key == "uploaded_datasets")
+        .first()
+    )
+    if row:
+        row.payload_json = serialized
+    else:
+        row = PersistedDatasetStore(store_key="uploaded_datasets", payload_json=serialized)
+        db.add(row)
+    db.commit()
+    return {"status": "saved", "count": len(payload.datasets)}

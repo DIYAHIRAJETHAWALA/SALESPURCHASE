@@ -35,6 +35,11 @@ app.include_router(combined.router)
 app.include_router(excel_upload.router)
 
 
+@app.get("/api/health")
+def health_check():
+    return {"status": "ok"}
+
+
 @app.on_event("startup")
 def on_startup():
     init_db()

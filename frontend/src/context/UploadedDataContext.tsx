@@ -70,12 +70,34 @@ export const UploadedDataProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   useEffect(() => {
     let cancelled = false;
-    loadPersisted<UploadResult[]>('uploaded_datasets').then((saved) => {
-      if (!cancelled && Array.isArray(saved) && saved.length > 0) {
-        setDatasets((prev) => (prev.length === 0 ? saved : prev));
+    (async () => {
+      const localSaved = await loadPersisted<UploadResult[]>('uploaded_datasets');
+      if (!cancelled && Array.isArray(localSaved) && localSaved.length > 0) {
+        setDatasets((prev) => (prev.length === 0 ? localSaved : prev));
+      }
+      try {
+        const res = await fetch('/api/excel-upload/saved');
+        if (res.ok) {
+          const json = await res.json();
+          const serverSaved = Array.isArray(json?.datasets) ? (json.datasets as UploadResult[]) : [];
+          if (!cancelled) {
+            if ((!localSaved || localSaved.length === 0) && serverSaved.length > 0) {
+              setDatasets((prev) => (prev.length === 0 ? serverSaved : prev));
+              savePersisted('uploaded_datasets', serverSaved);
+            } else if (localSaved && localSaved.length > 0 && serverSaved.length === 0) {
+              fetch('/api/excel-upload/saved', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ datasets: localSaved }),
+              }).catch(() => {});
+            }
+          }
+        }
+      } catch {
+        // Offline or backend unavailable; local IndexedDB still works
       }
       hydratedRef.current = true;
-    });
+    })();
     return () => {
       cancelled = true;
     };
@@ -84,6 +106,11 @@ export const UploadedDataProvider: React.FC<{ children: React.ReactNode }> = ({ 
   useEffect(() => {
     if (!hydratedRef.current) return;
     savePersisted('uploaded_datasets', datasets);
+    fetch('/api/excel-upload/saved', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ datasets }),
+    }).catch(() => {});
   }, [datasets]);
 
   return (
