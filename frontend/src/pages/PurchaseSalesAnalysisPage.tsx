@@ -13,6 +13,7 @@ import {
   Tag,
   Check,
 } from 'lucide-react';
+import { fuzzyMatch } from '../utils/fuzzySearch';
 
 interface DataRecord {
   sheet: string;
@@ -130,21 +131,21 @@ export const PurchaseSalesAnalysisPage: React.FC = () => {
   // Filtered items for dropdown
   const availableItems = useMemo(() => {
     if (!data) return [];
-    const q = itemSearch.trim().toLowerCase();
-    return data.items.filter((it) => (q ? it.toLowerCase().includes(q) : true));
+    const q = itemSearch.trim();
+    return data.items.filter((it) => (q ? fuzzyMatch(q, it) : true));
   }, [data, itemSearch]);
 
   // Filtered records for main Analysis tab
   const filteredRecords = useMemo(() => {
     if (!data) return [];
-    const oq = outletSearch.trim().toLowerCase();
-    const iq = itemSearch.trim().toLowerCase();
+    const oq = outletSearch.trim();
+    const iq = itemSearch.trim();
     return data.records.filter((r) => {
       if (selectedItem !== '__ALL__' && r.item !== selectedItem) return false;
       if (selectedOutlet !== '__ALL__' && r.outlet !== selectedOutlet) return false;
       if (selectedPeriod !== '__ALL__' && r.period !== selectedPeriod) return false;
-      if (oq && !r.outlet.toLowerCase().includes(oq) && !r.outlet_raw.toLowerCase().includes(oq)) return false;
-      if (iq && !r.item.toLowerCase().includes(iq)) return false;
+      if (oq && !fuzzyMatch(oq, r.outlet, r.outlet_raw)) return false;
+      if (iq && !fuzzyMatch(iq, r.item, r.category)) return false;
       return true;
     });
   }, [data, selectedItem, selectedOutlet, selectedPeriod, outletSearch, itemSearch]);
@@ -248,11 +249,11 @@ export const PurchaseSalesAnalysisPage: React.FC = () => {
   // Fries Report filtered rows
   const filteredFriesRows = useMemo(() => {
     if (!data) return [];
-    const oq = outletSearch.trim().toLowerCase();
+    const oq = outletSearch.trim();
     return data.fries_rows.filter((r) => {
       if (selectedOutlet !== '__ALL__' && r.outlet !== selectedOutlet) return false;
       if (selectedPeriod !== '__ALL__' && r.period !== selectedPeriod) return false;
-      if (oq && !r.outlet.toLowerCase().includes(oq)) return false;
+      if (oq && !fuzzyMatch(oq, r.outlet, r.outlet_raw)) return false;
       return true;
     });
   }, [data, selectedOutlet, selectedPeriod, outletSearch]);
@@ -260,7 +261,7 @@ export const PurchaseSalesAnalysisPage: React.FC = () => {
   // Coffee & Chocolate filtered rows
   const coffeeRecords = useMemo(() => {
     if (!data) return [];
-    const oq = outletSearch.trim().toLowerCase();
+    const oq = outletSearch.trim();
     return data.records.filter((r) => {
       if (r.sheet !== 'COFFEE %') return false;
       if (coffeeFilter === '__COFFEE_ALL__' && r.category !== 'Coffee') return false;
@@ -274,7 +275,7 @@ export const PurchaseSalesAnalysisPage: React.FC = () => {
       }
       if (selectedOutlet !== '__ALL__' && r.outlet !== selectedOutlet) return false;
       if (selectedPeriod !== '__ALL__' && r.period !== selectedPeriod) return false;
-      if (oq && !r.outlet.toLowerCase().includes(oq)) return false;
+      if (oq && !fuzzyMatch(oq, r.outlet, r.outlet_raw)) return false;
       return true;
     });
   }, [data, coffeeFilter, selectedOutlet, selectedPeriod, outletSearch]);

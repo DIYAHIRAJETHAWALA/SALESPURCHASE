@@ -1,14 +1,39 @@
+import re
 from typing import List, Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_
 from rapidfuzz import fuzz
 from backend.database import get_db
-from backend.models import Outlet, OutletAlias
+from backend.models import Outlet, OutletAlias, Item
 from backend.schemas import OutletSearchResult
 from backend.matching import normalize_text
 
 router = APIRouter(prefix="/api/search", tags=["Search"])
+
+
+def phonetic_normalize(text: Optional[str]) -> str:
+    s = re.sub(r"<br\s*/?>", " ", str(text or ""), flags=re.IGNORECASE)
+    s = re.sub(r"[^a-z0-9\s]", " ", s.lower()).strip()
+    s = re.sub(r"\s+", " ", s)
+    if not s:
+        return ""
+    s = (
+        s.replace("ph", "f")
+        .replace("ck", "k")
+        .replace("qu", "k")
+        .replace("q", "k")
+        .replace("oo", "u")
+        .replace("ou", "u")
+        .replace("ee", "i")
+        .replace("ea", "i")
+        .replace("ie", "i")
+        .replace("y", "i")
+    )
+    s = re.sub(r"c(?=[ei])", "s", s)
+    s = s.replace("c", "k").replace("z", "s").replace("w", "v")
+    s = re.sub(r"(.)\1+", r"\1", s)
+    return s.strip()
 
 
 @router.get("/outlets", response_model=List[OutletSearchResult])
@@ -83,3 +108,65 @@ def search_outlets(
     # Sort descending by match score
     results.sort(key=lambda x: x["match_score"], reverse=True)
     return [OutletSearchResult(**r) for r in results[:limit]]
+
+
+@router.get("/items")
+def search_items(
+    q: str = Query(..., min_length=1, description="Query string for food item / recipe search"),
+    category: Optional[str] = Query(None, description="Optional category filter e.g. Burger, Pizza"),
+    limit: int = 25,
+    db: Session = Depends(get_db),
+):
+    """
+    Typo-tolerant phonetic + fuzzy search for food items and recipes.
+    Handles misspellings like 'tiky', 'tikky', 'tykki' -> 'Tikki', 'Veg Tikki'.
+    """
+    clean_q = q.strip().lower()
+    phon_q = phonetic_normalize(q)
+    cat_filter = (category or "").strip().lower()
+
+    items = db.query(Item).all()
+    results = []
+
+    for it in items:
+        if cat_filter and cat_filter not in (it.category or "").lower():
+            continue
+
+        name_lower = (it.name or "").lower()
+        phon_name = phonetic_normalize(it.name)
+        best_score = 0.0
+
+        if clean_q == name_lower:
+            best_score = 100.0
+        elif clean_q in name_lower:
+            best_score = 95.0
+        elif phon_q and phon_q == phon_name:
+            best_score = 94.0
+        elif phon_q and phon_q in phon_name:
+            best_score = 90.0
+        else:
+            fuzz_raw = max(
+                fuzz.token_sort_ratio(clean_q, name_lower),
+                fuzz.partial_ratio(clean_q, name_lower),
+            )
+            fuzz_phon = (
+                max(
+                    fuzz.token_sort_ratio(phon_q, phon_name),
+                    fuzz.partial_ratio(phon_q, phon_name),
+                )
+                if phon_q and phon_name
+                else 0.0
+            )
+            best_score = max(fuzz_raw, fuzz_phon)
+
+        if best_score >= 55.0:
+            results.append({
+                "id": it.id,
+                "name": it.name,
+                "code": it.code,
+                "category": it.category,
+                "match_score": round(best_score, 1),
+            })
+
+    results.sort(key=lambda x: x["match_score"], reverse=True)
+    return results[:limit]

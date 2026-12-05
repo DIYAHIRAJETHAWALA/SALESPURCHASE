@@ -8,6 +8,7 @@ import { MasterMergedRow, MasterMergedResponse, Outlet } from '../types';
 import { useUploadedData, UploadResult, OutletData, ItemRow } from '../context/UploadedDataContext';
 import { fuzzyOutletScore, isTotalRowLabel, normalizeOutletStr, resolveCanonicalOutlet } from '../utils/outletFuzzy';
 import { isCoreFoodItem } from '../utils/coreFoodFilter';
+import { fuzzyMatch } from '../utils/fuzzySearch';
 import { RecipeModal } from '../components/RecipeModal';
 import { FriesReconciliationSection } from '../components/FriesReconciliationSection';
 import { DEFAULT_OUTLETS } from '../utils/defaultOutlets';
@@ -270,6 +271,7 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
       const q = itemSearch.trim();
       filtered = filtered.filter(
         (r) =>
+          fuzzyMatch(q, r.item_name, r.outlet_name) ||
           fuzzyOutletScore(q, r.item_name) >= 55 ||
           fuzzyOutletScore(q, r.outlet_name) >= 55
       );
@@ -394,11 +396,9 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
     return bomItems.filter((item) => {
       if (recipeCategory !== 'All' && item.category !== recipeCategory) return false;
       if (recipeSearch.trim()) {
-        const q = recipeSearch.toLowerCase();
         return (
-          item.name.toLowerCase().includes(q) ||
-          item.category.toLowerCase().includes(q) ||
-          item.ingredients.some((ing) => ing.name.toLowerCase().includes(q))
+          fuzzyMatch(recipeSearch, item.name, item.category) ||
+          item.ingredients.some((ing) => fuzzyMatch(recipeSearch, ing.name))
         );
       }
       return true;

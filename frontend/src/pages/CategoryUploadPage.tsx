@@ -6,7 +6,8 @@ import {
   ItemRow,
 } from '../context/UploadedDataContext';
 import { normalizeOutletStr, resolveCanonicalOutlet, isTotalRowLabel } from '../utils/outletFuzzy';
-import { isCoreFoodItem } from '../utils/coreFoodFilter';
+import { isCoreFoodItem, CORE_FOOD_CATEGORIES, FoodCategory, getFoodCategory } from '../utils/coreFoodFilter';
+import { fuzzyMatch } from '../utils/fuzzySearch';
 import { FriesReconciliationSection } from '../components/FriesReconciliationSection';
 import {
   UploadCloud,
@@ -51,6 +52,7 @@ export const CategoryUploadPage: React.FC = () => {
   const [hideZeroSales, setHideZeroSales] = useState<boolean>(false);
   const [itemTypeFilter, setItemTypeFilter] = useState<'all' | 'sales' | 'purchase'>('all');
   const [coreItemsOnly, setCoreItemsOnly] = useState<boolean>(true);
+  const [selectedFoodCategory, setSelectedFoodCategory] = useState<'__ALL__' | FoodCategory>('__ALL__');
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -187,12 +189,19 @@ export const CategoryUploadPage: React.FC = () => {
     } as unknown as UploadResult;
   }, [datasets]);
 
-  // Active data: merged or single file, filtered to Core 7 Food Items when enabled
+  // Active data: merged or single file, filtered to Core 7 Food Items and selected Food Category
   const rawActiveData = activeCategoryIdx === -1 ? mergedData : data;
   const activeData = useMemo(() => {
-    if (!rawActiveData || !coreItemsOnly) return rawActiveData;
+    if (!rawActiveData) return rawActiveData;
+    if (!coreItemsOnly && selectedFoodCategory === '__ALL__') return rawActiveData;
     const filteredOutlets = rawActiveData.outlets.map((o) => {
-      const items = o.items.filter((it) => isCoreFoodItem(it.name));
+      const items = o.items.filter((it) => {
+        if (coreItemsOnly && !isCoreFoodItem(it.name)) return false;
+        if (selectedFoodCategory !== '__ALL__' && getFoodCategory(it.name) !== selectedFoodCategory) {
+          return false;
+        }
+        return true;
+      });
       const individual_sales = items.reduce((s, r) => s + (r.individual_sales || 0), 0);
       const combo_sales = items.reduce((s, r) => s + (r.combo_sales || 0), 0);
       const total_sales_qty = items.reduce((s, r) => s + (r.sales_qty || 0), 0);
@@ -215,7 +224,7 @@ export const CategoryUploadPage: React.FC = () => {
       };
     });
     return { ...rawActiveData, outlets: filteredOutlets };
-  }, [rawActiveData, coreItemsOnly]);
+  }, [rawActiveData, coreItemsOnly, selectedFoodCategory]);
 
   const outletAmountMap = useMemo(() => {
     const map = new Map<string, { salesAmt: number; purchAmt: number }>();
@@ -356,19 +365,19 @@ export const CategoryUploadPage: React.FC = () => {
 
   const filteredOutlets = useMemo(() => {
     if (!activeData) return [];
-    const q = itemSearch.trim().toLowerCase();
+    const q = itemSearch.trim();
     return activeData.outlets.filter((o) => {
       if (!q) return true;
       return (
-        o.outlet.toLowerCase().includes(q) ||
-        o.items.some((it) => it.sales_qty > 0 && it.name.toLowerCase().includes(q))
+        fuzzyMatch(q, o.outlet) ||
+        o.items.some((it) => fuzzyMatch(q, it.name, it.size, it.menu_ref))
       );
     });
   }, [activeData, itemSearch]);
 
   const filteredAllOutletItems = useMemo(() => {
     if (!activeData || selectedOutlet !== '__ALL__' || selectedItem === '__SUMMARY__') return [];
-    const q = itemSearch.trim().toLowerCase();
+    const q = itemSearch.trim();
     const rows: Array<{ outlet: string; item: ItemRow }> = [];
     for (const o of activeData.outlets) {
       for (const it of o.items) {
@@ -376,13 +385,7 @@ export const CategoryUploadPage: React.FC = () => {
         if (itemTypeFilter === 'sales' && it.sales_qty === 0) continue;
         if (itemTypeFilter === 'purchase' && it.purchase_packs === 0 && it.purchase_units === 0) continue;
         if (hideZeroSales && it.sales_qty === 0 && it.purchase_packs === 0 && it.purchase_units === 0) continue;
-        if (
-          q &&
-          !o.outlet.toLowerCase().includes(q) &&
-          !it.name.toLowerCase().includes(q) &&
-          !it.size.toLowerCase().includes(q) &&
-          !it.menu_ref.toLowerCase().includes(q)
-        ) {
+        if (q && !fuzzyMatch(q, o.outlet, it.name, it.size, it.menu_ref)) {
           continue;
         }
         rows.push({ outlet: o.outlet, item: it });
@@ -398,7 +401,7 @@ export const CategoryUploadPage: React.FC = () => {
 
   const filteredItems = useMemo(() => {
     if (!activeOutletData) return [];
-    const q = itemSearch.trim().toLowerCase();
+    const q = itemSearch.trim();
     const list = activeOutletData.items.filter((item) => {
       if (selectedItem !== '__ALL_ITEMS__' && selectedItem !== '__SUMMARY__' && item.name !== selectedItem) {
         return false;
@@ -407,11 +410,7 @@ export const CategoryUploadPage: React.FC = () => {
       if (itemTypeFilter === 'purchase' && item.purchase_packs === 0 && item.purchase_units === 0) return false;
       if (hideZeroSales && item.sales_qty === 0 && item.purchase_packs === 0 && item.purchase_units === 0) return false;
       if (!q) return true;
-      return (
-        item.name.toLowerCase().includes(q) ||
-        item.size.toLowerCase().includes(q) ||
-        item.menu_ref.toLowerCase().includes(q)
-      );
+      return fuzzyMatch(q, item.name, item.size, item.menu_ref);
     });
     return [...list].sort((a, b) => {
       const aHasP = a.purchase_packs > 0 || a.purchase_units > 0 ? 1 : 0;
@@ -626,6 +625,45 @@ export const CategoryUploadPage: React.FC = () => {
               ))}
             </div>
           )}
+          {/* Food Category Option Bar (Burger, Pizza, Sandwich, Fries, Garlic Bread, Cold Coffee, Cold Chocolate) */}
+          {activeData.outlets.length > 0 && (
+            <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-sm flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 mr-1">
+                Food Category:
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedFoodCategory('__ALL__')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                  selectedFoodCategory === '__ALL__'
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                All Categories
+              </button>
+              {CORE_FOOD_CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => {
+                    setSelectedFoodCategory(cat);
+                    if (selectedOutlet === '__ALL__' && selectedItem === '__SUMMARY__') {
+                      setSelectedItem('__ALL_ITEMS__');
+                    }
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                    selectedFoodCategory === cat
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'bg-indigo-50/70 text-indigo-800 hover:bg-indigo-100'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* File Info + Outlet Selector Bar */}
           <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -730,9 +768,9 @@ export const CategoryUploadPage: React.FC = () => {
           {/* Generic Table Fallback for any unknown spreadsheet */}
           {activeData.outlets.length === 0 && activeData.raw_sheets && activeData.raw_sheets.length > 0 && (() => {
             const activeSheet = activeData.raw_sheets[activeRawSheetIdx] || activeData.raw_sheets[0];
-            const q = itemSearch.trim().toLowerCase();
+            const q = itemSearch.trim();
             const visibleRows = q
-              ? activeSheet.rows.filter((r) => r.some((cell) => cell.toLowerCase().includes(q)))
+              ? activeSheet.rows.filter((r) => r.some((cell) => fuzzyMatch(q, cell)))
               : activeSheet.rows;
 
             return (
@@ -843,8 +881,20 @@ export const CategoryUploadPage: React.FC = () => {
                   <input
                     type="text"
                     value={itemSearch}
-                    onChange={(e) => setItemSearch(e.target.value)}
-                    placeholder="Filter by outlet or item (e.g. coffee, mango, chocolate, Adajan)..."
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setItemSearch(val);
+                      if (val.trim().length >= 2 && selectedOutlet === '__ALL__' && selectedItem === '__SUMMARY__') {
+                        const matchesOutlet = activeData.outlets.some((o) => fuzzyMatch(val, o.outlet));
+                        const matchesItem = activeData.outlets.some((o) =>
+                          o.items.some((it) => fuzzyMatch(val, it.name, it.size, it.menu_ref))
+                        );
+                        if (!matchesOutlet && matchesItem) {
+                          setSelectedItem('__ALL_ITEMS__');
+                        }
+                      }
+                    }}
+                    placeholder="Search recipe, item or outlet (typo-friendly: tiky, tikky, veg tikki, Adajan)..."
                     className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -1356,7 +1406,7 @@ export const CategoryUploadPage: React.FC = () => {
                       type="text"
                       value={itemSearch}
                       onChange={(e) => setItemSearch(e.target.value)}
-                      placeholder="Filter items (e.g. cheese, veg, jain, tandoori)..."
+                      placeholder="Search recipe or item (typo-friendly: tiky, tikky, veg tikki, tandoori)..."
                       className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
