@@ -34,6 +34,40 @@ const isJunkItemName = (name: string): boolean => {
   return false;
 };
 
+const isPackagingName = (name: string): boolean => {
+  const low = String(name || '').toLowerCase();
+  return ['cup', 'straw', 'paper', 'bag', 'box', 'dish', 'puree', 'bottle', 'water', 'parcel', 'charger'].some((w) =>
+    low.includes(w)
+  );
+};
+
+const getMatchedSalesForPurchaseItem = (purchItem: ItemRow, outletItems: ItemRow[]): number => {
+  if (purchItem.sales_qty > 0) return purchItem.sales_qty;
+  if (isPackagingName(purchItem.name)) return 0;
+  const cat = getFoodCategory(purchItem.name);
+  if (cat === 'Other') return 0;
+  const low = purchItem.name.toLowerCase();
+  if (low.includes('jain') && low.includes('tikki')) {
+    return outletItems
+      .filter((it) => it.sales_qty > 0 && it.name.toLowerCase().includes('jain') && (it.name.toLowerCase().includes('tikki') || it.name.toLowerCase().includes('burger')))
+      .reduce((s, it) => s + it.sales_qty, 0);
+  }
+  if (low.includes('aloo') && low.includes('tikki')) {
+    return outletItems
+      .filter((it) => it.sales_qty > 0 && it.name.toLowerCase().includes('aloo') && (it.name.toLowerCase().includes('tikki') || it.name.toLowerCase().includes('burger')))
+      .reduce((s, it) => s + it.sales_qty, 0);
+  }
+  if (low.includes('veg') && low.includes('tikki')) {
+    const vegMatches = outletItems.filter(
+      (it) => it.sales_qty > 0 && it.name.toLowerCase().includes('veg') && (it.name.toLowerCase().includes('tikki') || it.name.toLowerCase().includes('burger'))
+    );
+    if (vegMatches.length > 0) return vegMatches.reduce((s, it) => s + it.sales_qty, 0);
+  }
+  return outletItems
+    .filter((it) => it.sales_qty > 0 && getFoodCategory(it.name) === cat)
+    .reduce((s, it) => s + it.sales_qty, 0);
+};
+
 export const CategoryUploadPage: React.FC = () => {
   const { datasets, setDatasets } = useUploadedData();
   // -1 = Merged view, 0+ = individual file tab
@@ -1121,25 +1155,36 @@ export const CategoryUploadPage: React.FC = () => {
                               <th className="py-2.5 px-3">Item Name</th>
                               <th className="py-2.5 px-3 text-right">Packs</th>
                               <th className="py-2.5 px-3 text-right">Units (Total Qty)</th>
+                              <th className="py-2.5 px-3 text-right">Sales Qty</th>
+                              <th className="py-2.5 px-3 text-right">Diff (P − S)</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
-                            {purchRows.map(({ outlet, item }, idx) => (
-                              <tr key={`p-${outlet}-${item.name}-${idx}`} className="hover:bg-amber-50/40">
-                                <td
-                                  onClick={() => { setSelectedOutlet(outlet); setItemSearch(''); }}
-                                  className="py-2.5 px-3 font-semibold text-blue-700 hover:underline cursor-pointer whitespace-nowrap"
-                                >
-                                  {outlet}
-                                </td>
-                                <td className="py-2.5 px-3 font-medium text-slate-900">{item.name}</td>
-                                <td className="py-2.5 px-3 text-right text-slate-700">{formatNum(item.purchase_packs)}</td>
-                                <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_units)}</td>
-                              </tr>
-                            ))}
+                            {purchRows.map(({ outlet, item }, idx) => {
+                              const outletItems = activeData.outlets.find((o) => o.outlet === outlet)?.items || [];
+                              const matchedSales = getMatchedSalesForPurchaseItem(item, outletItems);
+                              const diff = item.purchase_units - matchedSales;
+                              return (
+                                <tr key={`p-${outlet}-${item.name}-${idx}`} className="hover:bg-amber-50/40">
+                                  <td
+                                    onClick={() => { setSelectedOutlet(outlet); setItemSearch(''); }}
+                                    className="py-2.5 px-3 font-semibold text-blue-700 hover:underline cursor-pointer whitespace-nowrap"
+                                  >
+                                    {outlet}
+                                  </td>
+                                  <td className="py-2.5 px-3 font-medium text-slate-900">{item.name}</td>
+                                  <td className="py-2.5 px-3 text-right text-slate-700">{formatNum(item.purchase_packs)}</td>
+                                  <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_units)}</td>
+                                  <td className="py-2.5 px-3 text-right font-semibold text-emerald-700">{formatNum(matchedSales)}</td>
+                                  <td className={`py-2.5 px-3 text-right font-bold ${diff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                                    {diff > 0 ? `+${formatNum(diff)}` : formatNum(diff)}
+                                  </td>
+                                </tr>
+                              );
+                            })}
                             {purchRows.length === 0 && (
                               <tr>
-                                <td colSpan={4} className="py-8 text-center text-slate-400">No purchase items match filter.</td>
+                                <td colSpan={6} className="py-8 text-center text-slate-400">No purchase items match filter.</td>
                               </tr>
                             )}
                           </tbody>
@@ -1148,7 +1193,11 @@ export const CategoryUploadPage: React.FC = () => {
                               <tr>
                                 <td colSpan={2} className="py-2.5 px-3">Grand Total ({purchRows.length} rows)</td>
                                 <td className="py-2.5 px-3 text-right font-mono">{formatNum(purchRows.reduce((s, r) => s + r.item.purchase_packs, 0))}</td>
-                                <td className="py-2.5 px-3 text-right font-mono text-amber-300">{formatNum(purchRows.reduce((s, r) => s + r.item.purchase_units, 0))}</td>
+                                <td className="py-2.5 px-3 text-right font-mono text-amber-300">{formatNum(totalP)}</td>
+                                <td className="py-2.5 px-3 text-right font-mono text-emerald-300">{formatNum(totalS)}</td>
+                                <td className={`py-2.5 px-3 text-right font-mono ${diffQty >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
+                                  {diffQty > 0 ? `+${formatNum(diffQty)}` : formatNum(diffQty)}
+                                </td>
                               </tr>
                             </tfoot>
                           )}
@@ -1666,19 +1715,29 @@ export const CategoryUploadPage: React.FC = () => {
                                 <th className="py-2.5 px-3">Item Name</th>
                                 <th className="py-2.5 px-3 text-right">Packs</th>
                                 <th className="py-2.5 px-3 text-right">Units (Total Qty)</th>
+                                <th className="py-2.5 px-3 text-right">Sales Qty</th>
+                                <th className="py-2.5 px-3 text-right">Diff (P − S)</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                              {purchItems.map((item, idx) => (
-                                <tr key={`op-${item.name}-${idx}`} className="hover:bg-amber-50/40">
-                                  <td className="py-2.5 px-3 font-semibold text-slate-900">{item.name}</td>
-                                  <td className="py-2.5 px-3 text-right text-slate-700">{formatNum(item.purchase_packs)}</td>
-                                  <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_units)}</td>
-                                </tr>
-                              ))}
+                              {purchItems.map((item, idx) => {
+                                const matchedSales = getMatchedSalesForPurchaseItem(item, activeOutletData.items);
+                                const diff = item.purchase_units - matchedSales;
+                                return (
+                                  <tr key={`op-${item.name}-${idx}`} className="hover:bg-amber-50/40">
+                                    <td className="py-2.5 px-3 font-semibold text-slate-900">{item.name}</td>
+                                    <td className="py-2.5 px-3 text-right text-slate-700">{formatNum(item.purchase_packs)}</td>
+                                    <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_units)}</td>
+                                    <td className="py-2.5 px-3 text-right font-semibold text-emerald-700">{formatNum(matchedSales)}</td>
+                                    <td className={`py-2.5 px-3 text-right font-bold ${diff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                                      {diff > 0 ? `+${formatNum(diff)}` : formatNum(diff)}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
                               {purchItems.length === 0 && (
                                 <tr>
-                                  <td colSpan={3} className="py-8 text-center text-slate-400">No purchase items for this outlet.</td>
+                                  <td colSpan={5} className="py-8 text-center text-slate-400">No purchase items for this outlet.</td>
                                 </tr>
                               )}
                             </tbody>
@@ -1687,7 +1746,11 @@ export const CategoryUploadPage: React.FC = () => {
                                 <tr>
                                   <td className="py-2.5 px-3">Grand Total ({purchItems.length} items)</td>
                                   <td className="py-2.5 px-3 text-right font-mono">{formatNum(purchItems.reduce((s, r) => s + r.purchase_packs, 0))}</td>
-                                  <td className="py-2.5 px-3 text-right font-mono text-amber-300">{formatNum(purchItems.reduce((s, r) => s + r.purchase_units, 0))}</td>
+                                  <td className="py-2.5 px-3 text-right font-mono text-amber-300">{formatNum(totalP)}</td>
+                                  <td className="py-2.5 px-3 text-right font-mono text-emerald-300">{formatNum(totalS)}</td>
+                                  <td className={`py-2.5 px-3 text-right font-mono ${diffQty >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
+                                    {diffQty > 0 ? `+${formatNum(diffQty)}` : formatNum(diffQty)}
+                                  </td>
                                 </tr>
                               </tfoot>
                             )}
