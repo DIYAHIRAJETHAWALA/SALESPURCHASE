@@ -438,14 +438,14 @@ export const CategoryUploadPage: React.FC = () => {
     const selectedCat =
       selectedItem !== '__ALL_ITEMS__' ? getFoodCategory(selectedItem) : 'Other';
     const searchCat = q ? getFoodCategory(q) : 'Other';
+    const isBeverageCat = (c: string) => c === 'Cold Coffee' || c === 'Cold Chocolate';
     const rows: Array<{ outlet: string; item: ItemRow }> = [];
     for (const o of activeData.outlets) {
       for (const it of o.items) {
         const isPurchItem = it.purchase_packs > 0 || it.purchase_units > 0;
         const itemCat = getFoodCategory(it.name);
         if (selectedItem !== '__ALL_ITEMS__' && it.name !== selectedItem) {
-          // Keep purchase items from the same food category so Sales & Purchase show side-by-side
-          if (!(isPurchItem && selectedCat !== 'Other' && itemCat === selectedCat)) {
+          if (!(isPurchItem && isBeverageCat(selectedCat) && itemCat === selectedCat)) {
             continue;
           }
         }
@@ -453,8 +453,7 @@ export const CategoryUploadPage: React.FC = () => {
         if (itemTypeFilter === 'purchase' && !isPurchItem) continue;
         if (hideZeroSales && it.sales_qty === 0 && !isPurchItem) continue;
         if (q && !fuzzyMatch(q, o.outlet, it.name, it.size, it.menu_ref)) {
-          // If searching for a specific sales variant like "Chocolate 29", also show Purchase items of the same Food Category
-          if (!(isPurchItem && searchCat !== 'Other' && itemCat === searchCat)) {
+          if (!(isPurchItem && isBeverageCat(searchCat) && itemCat === searchCat)) {
             continue;
           }
         }
@@ -477,11 +476,12 @@ export const CategoryUploadPage: React.FC = () => {
         ? getFoodCategory(selectedItem)
         : 'Other';
     const searchCat = q ? getFoodCategory(q) : 'Other';
+    const isBeverageCat = (c: string) => c === 'Cold Coffee' || c === 'Cold Chocolate';
     const list = activeOutletData.items.filter((item) => {
       const isPurchItem = item.purchase_packs > 0 || item.purchase_units > 0;
       const itemCat = getFoodCategory(item.name);
       if (selectedItem !== '__ALL_ITEMS__' && selectedItem !== '__SUMMARY__' && item.name !== selectedItem) {
-        if (!(isPurchItem && selectedCat !== 'Other' && itemCat === selectedCat)) {
+        if (!(isPurchItem && isBeverageCat(selectedCat) && itemCat === selectedCat)) {
           return false;
         }
       }
@@ -490,7 +490,7 @@ export const CategoryUploadPage: React.FC = () => {
       if (hideZeroSales && item.sales_qty === 0 && !isPurchItem) return false;
       if (!q) return true;
       if (fuzzyMatch(q, item.name, item.size, item.menu_ref)) return true;
-      if (isPurchItem && searchCat !== 'Other' && itemCat === searchCat) return true;
+      if (isPurchItem && isBeverageCat(searchCat) && itemCat === searchCat) return true;
       return false;
     });
     return [...list].sort((a, b) => {
@@ -1161,8 +1161,8 @@ export const CategoryUploadPage: React.FC = () => {
                           </thead>
                           <tbody className="divide-y divide-slate-100">
                             {purchRows.map(({ outlet, item }, idx) => {
-                              const outletItems = activeData.outlets.find((o) => o.outlet === outlet)?.items || [];
-                              const matchedSales = getMatchedSalesForPurchaseItem(item, outletItems);
+                              const filteredOutletSales = salesRows.filter((r) => r.outlet === outlet).map((r) => r.item);
+                              const matchedSales = getMatchedSalesForPurchaseItem(item, filteredOutletSales);
                               const diff = item.purchase_units - matchedSales;
                               return (
                                 <tr key={`p-${outlet}-${item.name}-${idx}`} className="hover:bg-amber-50/40">
@@ -1728,7 +1728,7 @@ export const CategoryUploadPage: React.FC = () => {
                             </thead>
                             <tbody className="divide-y divide-slate-100">
                               {purchItems.map((item, idx) => {
-                                const matchedSales = getMatchedSalesForPurchaseItem(item, activeOutletData.items);
+                                const matchedSales = getMatchedSalesForPurchaseItem(item, salesItems);
                                 const diff = item.purchase_units - matchedSales;
                                 return (
                                   <tr key={`op-${item.name}-${idx}`} className="hover:bg-amber-50/40">
