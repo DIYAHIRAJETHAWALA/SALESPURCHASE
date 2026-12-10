@@ -13,6 +13,7 @@ import openpyxl
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data")
 DATA_XLSX_PATH = os.path.join(DATA_DIR, "DATA.xlsx")
+DATA_XLSX_CACHE_PATH = os.path.join(DATA_DIR, "data_xlsx_cache.json")
 ALIASES_JSON_PATH = os.path.join(DATA_DIR, "outlet_aliases.json")
 
 _CACHE: Dict[str, Any] = {"mtime": None, "parsed": None}
@@ -594,8 +595,20 @@ def load_data_xlsx(force_refresh: bool = False) -> Dict[str, Any]:
         return {"error": f"DATA.xlsx not found at {DATA_XLSX_PATH}", "records": [], "fries_rows": [], "outlets": [], "items": [], "periods": [], "sheets": []}
 
     mtime = os.path.getmtime(DATA_XLSX_PATH)
+    size = os.path.getsize(DATA_XLSX_PATH)
     if not force_refresh and _CACHE["mtime"] == mtime and _CACHE["parsed"] is not None:
         return _CACHE["parsed"]
+
+    if not force_refresh and os.path.exists(DATA_XLSX_CACHE_PATH):
+        try:
+            with open(DATA_XLSX_CACHE_PATH, "r", encoding="utf-8") as f:
+                cached = json.load(f)
+            if isinstance(cached, dict) and cached.get("source_size") == size and cached.get("records"):
+                _CACHE["mtime"] = mtime
+                _CACHE["parsed"] = cached
+                return cached
+        except Exception:
+            pass
 
     aliases = load_outlet_aliases()
     wb = openpyxl.load_workbook(DATA_XLSX_PATH, data_only=True)
@@ -632,6 +645,7 @@ def load_data_xlsx(force_refresh: bool = False) -> Dict[str, Any]:
 
     parsed = {
         "filename": "DATA.xlsx",
+        "source_size": size,
         "sheets": wb.sheetnames,
         "rates": rates,
         "outlets": outlets,
@@ -642,6 +656,15 @@ def load_data_xlsx(force_refresh: bool = False) -> Dict[str, Any]:
         "outlet_raw_map": [{"raw": k, "normalized": v} for k, v in sorted(raw_map.items())],
         "aliases": aliases,
     }
+    try:
+        wb.close()
+    except Exception:
+        pass
+    try:
+        with open(DATA_XLSX_CACHE_PATH, "w", encoding="utf-8") as f:
+            json.dump(parsed, f, ensure_ascii=False)
+    except Exception:
+        pass
     _CACHE["mtime"] = mtime
     _CACHE["parsed"] = parsed
     return parsed

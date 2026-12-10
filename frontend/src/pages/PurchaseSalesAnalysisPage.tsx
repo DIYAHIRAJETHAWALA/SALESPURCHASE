@@ -88,6 +88,7 @@ export const PurchaseSalesAnalysisPage: React.FC = () => {
   const [data, setData] = useState<DataXlsxResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string>('');
   const [activeTab, setActiveTab] = useState<ViewTab>('analysis');
 
   // Filters
@@ -108,8 +109,15 @@ export const PurchaseSalesAnalysisPage: React.FC = () => {
   const loadData = (force = false) => {
     if (force) setRefreshing(true);
     else setLoading(true);
+    setLoadError('');
     fetch(`/api/analytics/data-xlsx${force ? '?refresh=true' : ''}`)
-      .then((res) => res.json())
+      .then(async (res) => {
+        if (!res.ok) {
+          const text = await res.text().catch(() => '');
+          throw new Error(text || `HTTP ${res.status}`);
+        }
+        return res.json();
+      })
       .then((json: DataXlsxResponse) => {
         setData(json);
         setAliasDraft(json.aliases || {});
@@ -117,7 +125,9 @@ export const PurchaseSalesAnalysisPage: React.FC = () => {
           setSelectedItem(json.items[0]);
         }
       })
-      .catch(() => {})
+      .catch((err) => {
+        setLoadError(err?.message || 'Failed to load DATA.xlsx');
+      })
       .finally(() => {
         setLoading(false);
         setRefreshing(false);
@@ -322,8 +332,15 @@ export const PurchaseSalesAnalysisPage: React.FC = () => {
   if (!data || data.error) {
     return (
       <div className="p-8 max-w-4xl mx-auto">
-        <div className="bg-rose-50 border border-rose-200 rounded-xl p-5 text-rose-800 text-sm">
-          {data?.error || 'Failed to load DATA.xlsx'}
+        <div className="bg-rose-50 border border-rose-200 rounded-xl p-5 text-rose-800 text-sm flex items-center justify-between gap-4">
+          <span>{data?.error || loadError || 'Failed to load DATA.xlsx'}</span>
+          <button
+            type="button"
+            onClick={() => loadData(true)}
+            className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shrink-0"
+          >
+            Retry
+          </button>
         </div>
       </div>
     );
