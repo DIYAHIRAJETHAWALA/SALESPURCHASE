@@ -14,6 +14,76 @@ interface RecipeModalProps {
   onClose: () => void;
 }
 
+function formatIngredientQty(ingName: string, recipe: RecipeBomItem, effectiveQty: number): { main: string; sub?: string } {
+  const ing = ingName.toUpperCase().trim();
+  const rName = (recipe.name || '').toUpperCase();
+  const rSize = (recipe.size || '').toUpperCase();
+  const fmt = (n: number, d = 1) =>
+    Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: d });
+
+  // Beverages size-wise (Small 250ml, Big/Medium 300ml, Bigger/Large 350ml) with 1cr = 32 pouch = 500ml
+  if (ing.includes('POUCH') || ing.includes('MILK') || ing.includes('CHOCOLATE')) {
+    let mlPerUnit = 250;
+    if (rSize.includes('350') || rSize.includes('BIGGER') || rSize.includes('LARGE') || rName.includes('35') || rName.includes('45')) {
+      mlPerUnit = 350;
+    } else if (rSize.includes('300') || rSize.includes('BIG') || rSize.includes('MEDIUM') || rName.includes('30') || rName.includes('29')) {
+      mlPerUnit = 300;
+    }
+    const totalMl = effectiveQty * mlPerUnit;
+    const pouches = totalMl / 500;
+    const crates = pouches / 32;
+    return {
+      main: `${fmt(pouches)} pouch (${fmt(totalMl / 1000)} L)`,
+      sub: `${fmt(crates, 2)} cr • ${mlPerUnit}ml/unit`,
+    };
+  }
+  if (ing.includes('GLASS') || ing.includes('CUP')) {
+    const perPkt = ing.includes('REGULER') || ing.includes('COFFEE CUP') ? 240 : 100;
+    return { main: `${fmt(effectiveQty)} pcs`, sub: `${fmt(effectiveQty / perPkt, 2)} pkt (${perPkt}pcs)` };
+  }
+  if (ing.includes('FRIES')) {
+    const totalKg = (effectiveQty * 100) / 1000; // 100g stock consumption per plate
+    return { main: `${fmt(totalKg, 2)} kg`, sub: `${fmt(totalKg / 2.5, 2)} pkt (2.5kg)` };
+  }
+  if (ing.includes('GARLIC')) {
+    return { main: `${fmt(effectiveQty)} pcs`, sub: `${fmt(effectiveQty / 15, 2)} pkt (15pcs)` };
+  }
+  if (ing.includes('BUN')) {
+    return { main: `${fmt(effectiveQty)} pcs`, sub: `${fmt(effectiveQty / 6, 2)} pkt (6pcs)` };
+  }
+  if (ing.includes('BREAD')) {
+    return { main: `${fmt(effectiveQty)} pcs`, sub: `${fmt(effectiveQty / 4, 2)} pkt (4pcs)` };
+  }
+  if (ing.includes('BASE') || (ing.includes('PIZZA') && !ing.includes('DISH') && !ing.includes('BOX') && !ing.includes('MASALA') && !ing.includes('PUREE'))) {
+    return { main: `${fmt(effectiveQty)} pcs`, sub: `${fmt(effectiveQty / 4, 2)} pkt (4pcs)` };
+  }
+  if (ing.includes('JAIN') && ing.includes('TIKKI')) {
+    return { main: `${fmt(effectiveQty)} pcs`, sub: `${fmt(effectiveQty / 24, 2)} pkt (24pcs)` };
+  }
+  if (ing.includes('TIKKI')) {
+    return { main: `${fmt(effectiveQty)} pcs`, sub: `${fmt(effectiveQty / 240, 2)} cr (240pcs)` };
+  }
+  if (ing.includes('PATTY')) {
+    return { main: `${fmt(effectiveQty)} pcs`, sub: `${fmt(effectiveQty / 20, 2)} pkt (20pcs)` };
+  }
+  if (ing.includes('DIP')) {
+    return { main: `${fmt(effectiveQty)} pcs`, sub: `${fmt(effectiveQty / 50, 2)} pkt (50pcs)` };
+  }
+  if (ing.includes('DISH')) {
+    return { main: `${fmt(effectiveQty)} pcs`, sub: `${fmt(effectiveQty / 500, 2)} pkt (500pcs)` };
+  }
+  if (ing.includes('BOX')) {
+    return { main: `${fmt(effectiveQty)} pcs`, sub: `${fmt(effectiveQty / 300, 2)} pkt (300pcs)` };
+  }
+  if (ing.includes('MOZZARELLA')) {
+    return { main: `${fmt(effectiveQty)}x`, sub: '1pkt=2kg' };
+  }
+  if (ing.includes('MAYO') || ing.includes('CHATNI')) {
+    return { main: `${fmt(effectiveQty)}x`, sub: '1=1kg' };
+  }
+  return { main: `${fmt(effectiveQty)}x` };
+}
+
 export const RecipeModal: React.FC<RecipeModalProps> = ({
   recipe,
   clickedItemName,
@@ -98,20 +168,24 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {recipe.ingredients.map((ing, i) => (
-                      <tr key={i} className="hover:bg-slate-50/70">
-                        <td className="py-2.5 px-4 font-semibold text-slate-800">{ing.name}</td>
-                        <td className="py-2.5 px-4 text-center font-bold text-blue-700 tabular-nums">
-                          {effectiveQty.toLocaleString()}x
-                        </td>
-                        <td className="py-2.5 px-4 text-right font-semibold text-slate-700 tabular-nums font-mono">
-                          ₹{ing.cost.toFixed(2)}
-                        </td>
-                        <td className="py-2.5 px-4 text-right font-bold text-slate-900 tabular-nums font-mono">
-                          ₹{(ing.cost * effectiveQty).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </td>
-                      </tr>
-                    ))}
+                    {recipe.ingredients.map((ing, i) => {
+                      const qInfo = formatIngredientQty(ing.name, recipe, effectiveQty);
+                      return (
+                        <tr key={i} className="hover:bg-slate-50/70">
+                          <td className="py-2.5 px-4 font-semibold text-slate-800">{ing.name}</td>
+                          <td className="py-2.5 px-4 text-center font-bold text-blue-700 tabular-nums">
+                            <div>{qInfo.main}</div>
+                            {qInfo.sub && <div className="text-[10px] font-medium text-slate-500">{qInfo.sub}</div>}
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-semibold text-slate-700 tabular-nums font-mono">
+                            ₹{ing.cost.toFixed(2)}
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-bold text-slate-900 tabular-nums font-mono">
+                            ₹{(ing.cost * effectiveQty).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
