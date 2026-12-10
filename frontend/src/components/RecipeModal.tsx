@@ -37,12 +37,6 @@ function formatIngredientQty(ingName: string, recipe: RecipeBomItem, effectiveQt
       sub: `${fmt(crates, 2)} cr • ${mlPerUnit}ml/unit`,
     };
   }
-  if (ing.includes('BAG')) {
-    return { main: `${fmt(effectiveQty)} pcs`, sub: ing.includes('DUSTBIN') ? 'Store supply' : '1 pc/unit' };
-  }
-  if (ing.includes('PAPER')) {
-    return { main: `${fmt(effectiveQty)}x`, sub: '1=2kg' };
-  }
   if (ing.includes('GLASS') || ing.includes('CUP')) {
     const perPkt = ing.includes('REGULER') || ing.includes('COFFEE CUP') ? 240 : 100;
     return { main: `${fmt(effectiveQty)} pcs`, sub: `${fmt(effectiveQty / perPkt, 2)} pkt (${perPkt}pcs)` };
@@ -88,122 +82,6 @@ function formatIngredientQty(ingName: string, recipe: RecipeBomItem, effectiveQt
     return { main: `${fmt(effectiveQty)}x`, sub: '1=1kg' };
   }
   return { main: `${fmt(effectiveQty)}x` };
-}
-
-function getRespectedPurchaseMaterials(recipe: RecipeBomItem, effectiveQty: number): Array<{ name: string; packSpec: string; calcQty: string }> {
-  const cat = (recipe.category || '').toUpperCase();
-  const name = (recipe.name || '').toUpperCase();
-  const isBurger = cat.includes('BURGER') || name.includes('BURGER') || name.includes('TIKKI') || name.includes('TANGY') || name.includes('SIMPLY VEG');
-  const isSandwich = cat.includes('SANDWICH') || name.includes('SANDWICH');
-  const isPizza = cat.includes('PIZZA') || name.includes('PIZZA') || name.includes('MARGHERITA');
-  const isGarlic = cat.includes('GARLIC') || name.includes('GARLIC');
-  const isFries = cat.includes('FRIES') || name.includes('FRIES');
-  const isCoffee = name.includes('COFFEE');
-  const isChocolate = name.includes('CHOCOLATE');
-
-  const specs: Array<{ name: string; packSpec: string }> = [];
-  const add = (itemName: string, packSpec: string) => {
-    if (!specs.some((s) => s.name === itemName)) {
-      specs.push({ name: itemName, packSpec });
-    }
-  };
-
-  if (isBurger) {
-    add('BURGER BUN', '1pkt=6pcs');
-    add('VEG TIKKI', '1cr=240pcs');
-    add('JAIN TIKKI', '1pkt=24pcs');
-    add('Cheesy patty', '1pkt=20pcs');
-    add('CHEESE MAYO', '1=1kg');
-    add('WHITE MAYO', '1=1kg');
-    add('TOM MAYO', '1=1kg');
-    add('CHATPATA MAYO', '1=1kg');
-    add('PERI PERI MAYO', '1=1kg');
-    add('TANDOORI MAYO', '1=1kg');
-    add('SCHEZWAN CHATNI', '1=1kg');
-    add('TANDOORI MASALA', 'Seasoning');
-    add('CHAT MASALA', 'Seasoning');
-    add('KETCHUP CAN', 'Condiment');
-    add('2 KG BURGER PAPER', '1=2kg');
-    add('NEW BURGER DISH FOR 30 RS BURGER', '1pkt=500pcs');
-    add('BURGER BAG', '1 pc/unit');
-    add('DUSTBIN BAG (B)', 'Store supply');
-  }
-  if (isSandwich) {
-    add('SANDWICH BREAD', '1pkt=4pcs');
-    add('MOZZARELLA CHEESE', '1pkt=2kg');
-    add('CHEESE MAYO', '1=1kg');
-    add('WHITE MAYO', '1=1kg');
-    add('TOM MAYO', '1=1kg');
-    add('CHATPATA MAYO', '1=1kg');
-    add('PERI PERI MAYO', '1=1kg');
-    add('TANDOORI MAYO', '1=1kg');
-    add('SCHEZWAN CHATNI', '1=1kg');
-    add('TANDOORI PANEER SEASONING', 'Seasoning');
-    add('TANDOORI MASALA', 'Seasoning');
-    add('CHAT MASALA', 'Seasoning');
-    add('KETCHUP CAN', 'Condiment');
-    add('DUSTBIN BAG (B)', 'Store supply');
-  }
-  if (isPizza) {
-    add('PIZZA', '1pkt=4pcs');
-    add('MOZZARELLA CHEESE', '1pkt=2kg');
-    add('PIZZA PUREE', 'Sauce');
-    add('PIZZA MASALA', 'Seasoning');
-    add('TANDOORI PANEER SEASONING', 'Seasoning');
-    add('CHEESE MAYO', '1=1kg');
-    add('WHITE MAYO', '1=1kg');
-    add('TANDOORI MAYO', '1=1kg');
-    add('SCHEZWAN CHATNI', '1=1kg');
-    add('NEW PIZZA DISH', '1pkt=500pcs');
-    add('NEW PIZZA BOX', '1pkt=300pcs');
-    add('KETCHUP CAN', 'Condiment');
-    add('DUSTBIN BAG (B)', 'Store supply');
-  }
-  if (isGarlic) {
-    add('GARLIC BREAD', '1pkt=15pcs');
-    add('GARLIC PASTE', 'Paste');
-    add('MOZZARELLA CHEESE', '1pkt=2kg');
-    add('CHEESE MAYO', '1=1kg');
-    add('WHITE MAYO', '1=1kg');
-    add('PIZZA MASALA', 'Seasoning');
-    add('NEW PIZZA DISH', '1pkt=500pcs');
-    add('NEW PIZZA BOX', '1pkt=300pcs');
-  }
-  if (isFries) {
-    add('FRENCH FRIES', '1pkt=2.5kg');
-    add('PERI PERI SPRINKLE', 'Seasoning');
-    add('CHAT MASALA', 'Seasoning');
-    add('CHEESE MAYO', '1=1kg');
-    add('PERI PERI MAYO', '1=1kg');
-    add('TANDOORI MAYO', '1=1kg');
-    add('CHATPATA MAYO', '1=1kg');
-    add('TOM MAYO', '1=1kg');
-    add('DIP CONTAINER', '1=50pcs');
-    add('FRENCH FRIES BAG', '1 pc/unit');
-    add('KETCHUP CAN', 'Condiment');
-  }
-  if (isCoffee) {
-    add('COFFEE POUCH', '1cr=32pouch=500ml');
-    add('GLASS', '1pkt=100pcs');
-    add('REGULER COFFEE CUP', '1pkt=240pcs');
-    add('BLACK CUP', '1 pc/unit');
-    add('COFFEE STRAW', '1 pc/unit');
-    add('COOKIES CHOCOLATE', 'Topping');
-  }
-  if (isChocolate) {
-    add('COLD CHOCOLATE', '1cr=32pouch=500ml');
-    add('GLASS', '1pkt=100pcs');
-    add('REGULER COFFEE CUP', '1pkt=240pcs');
-    add('BLACK CUP', '1 pc/unit');
-    add('COFFEE STRAW', '1 pc/unit');
-    add('COOKIES CHOCOLATE', 'Topping');
-  }
-
-  return specs.map((s) => {
-    const q = formatIngredientQty(s.name, recipe, effectiveQty);
-    const calcQty = q.sub ? `${q.main} (${q.sub})` : q.main;
-    return { name: s.name, packSpec: s.packSpec, calcQty };
-  });
 }
 
 export const RecipeModal: React.FC<RecipeModalProps> = ({
@@ -312,44 +190,6 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
                 </table>
               </div>
             </div>
-
-            {(() => {
-              const mats = getRespectedPurchaseMaterials(recipe, effectiveQty);
-              if (mats.length === 0) return null;
-              return (
-                <div>
-                  <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-2.5">
-                    Mapped Purchase Materials &amp; Pack Quantities ({mats.length} items)
-                  </h4>
-                  <div className="border border-amber-200 rounded-xl overflow-hidden">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-amber-50/80 text-amber-900 font-bold border-b border-amber-200">
-                        <tr>
-                          <th className="py-2 px-4">Material Name</th>
-                          <th className="py-2 px-4 text-center">Pack Spec</th>
-                          <th className="py-2 px-4 text-right">Qty for {effectiveQty.toLocaleString()} Sold</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-amber-100/70">
-                        {mats.map((m) => (
-                          <tr key={m.name} className="hover:bg-amber-50/40">
-                            <td className="py-2 px-4 font-semibold text-slate-800">{m.name}</td>
-                            <td className="py-2 px-4 text-center">
-                              <span className="px-2 py-0.5 rounded bg-amber-100/70 text-amber-800 font-semibold text-[11px]">
-                                {m.packSpec}
-                              </span>
-                            </td>
-                            <td className="py-2 px-4 text-right font-bold text-blue-700 tabular-nums">
-                              {m.calcQty}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              );
-            })()}
 
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               <div className="bg-rose-50 border border-rose-100 rounded-xl p-3 text-center">
