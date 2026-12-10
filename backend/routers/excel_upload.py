@@ -462,10 +462,14 @@ async def upload_excel(
                         from backend.analysis.item_combo_service import PACK_CONVERSIONS
                         norm_item = i_name.strip().upper()
                         mult = 1.0
+                        pack_desc = ""
                         for k, v in PACK_CONVERSIONS.items():
                             if k.upper() == norm_item:
                                 mult = float(v.get("unit_multiplier", 1.0) or 1.0)
+                                pack_desc = str(v.get("pack_desc", "") or "")
                                 break
+                        if pack_desc and not item_entry["size"]:
+                            item_entry["size"] = pack_desc
                         item_entry["purchase_packs"] += qty
                         item_entry["purchase_units"] += qty * mult
                         item_entry["purchase_amount"] += amt

@@ -1172,7 +1172,14 @@ export const CategoryUploadPage: React.FC = () => {
                                   >
                                     {outlet}
                                   </td>
-                                  <td className="py-2.5 px-3 font-medium text-slate-900">{item.name}</td>
+                                  <td className="py-2.5 px-3 font-medium text-slate-900">
+                                    <span>{item.name}</span>
+                                    {item.size && (
+                                      <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-semibold">
+                                        {item.size}
+                                      </span>
+                                    )}
+                                  </td>
                                   <td className="py-2.5 px-3 text-right text-slate-700">{formatNum(item.purchase_packs)}</td>
                                   <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_units)}</td>
                                   <td className="py-2.5 px-3 text-right font-semibold text-emerald-700">{formatNum(matchedSales)}</td>
@@ -1725,7 +1732,14 @@ export const CategoryUploadPage: React.FC = () => {
                                 const diff = item.purchase_units - matchedSales;
                                 return (
                                   <tr key={`op-${item.name}-${idx}`} className="hover:bg-amber-50/40">
-                                    <td className="py-2.5 px-3 font-semibold text-slate-900">{item.name}</td>
+                                    <td className="py-2.5 px-3 font-semibold text-slate-900">
+                                      <span>{item.name}</span>
+                                      {item.size && (
+                                        <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-semibold">
+                                          {item.size}
+                                        </span>
+                                      )}
+                                    </td>
                                     <td className="py-2.5 px-3 text-right text-slate-700">{formatNum(item.purchase_packs)}</td>
                                     <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_units)}</td>
                                     <td className="py-2.5 px-3 text-right font-semibold text-emerald-700">{formatNum(matchedSales)}</td>
