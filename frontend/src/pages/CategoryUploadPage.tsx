@@ -8,7 +8,6 @@ import {
 import { normalizeOutletStr, resolveCanonicalOutlet, isTotalRowLabel } from '../utils/outletFuzzy';
 import { isCoreFoodItem, CORE_FOOD_CATEGORIES, FoodCategory, getFoodCategory } from '../utils/coreFoodFilter';
 import { fuzzyMatch } from '../utils/fuzzySearch';
-import { FriesReconciliationSection } from '../components/FriesReconciliationSection';
 import { RecipeModal } from '../components/RecipeModal';
 import { DEFAULT_RECIPE_BOM, findMatchingRecipe, RecipeBomItem } from '../utils/recipeBom';
 import {
@@ -1528,11 +1527,6 @@ export const CategoryUploadPage: React.FC = () => {
               </div>
               )}
             </div>
-          )}
-
-          {/* Fries Purchase & Sales Reconciliation */}
-          {selectedOutlet === '__ALL__' && activeData.outlets.length > 0 && (
-            <FriesReconciliationSection outlets={activeData.outlets} />
           )}
 
           {/* Outlet Summary KPIs */}

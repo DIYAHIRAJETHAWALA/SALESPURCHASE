@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { UploadedDataProvider } from './context/UploadedDataContext';
 import { CategoryUploadPage } from './pages/CategoryUploadPage';
+import { CategoryReconciliationPage } from './pages/CategoryReconciliationPage';
 import { CombinedUploadPage } from './pages/CombinedUploadPage';
 import { MasterMergedPage } from './pages/MasterMergedPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -37,6 +38,8 @@ export function App() {
     switch (currentPage) {
       case 'category_upload':
         return <CategoryUploadPage />;
+      case 'category_reconciliation':
+        return <CategoryReconciliationPage />;
       case 'master_merged':
         return <MasterMergedPage onSelectOutlet={handleSelectOutlet} />;
       case 'combined_upload':

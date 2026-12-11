@@ -3,6 +3,7 @@ import {
   Search,
   FileSpreadsheet,
   TableProperties,
+  Scale,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -14,6 +15,7 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => {
   const navItems = [
     { id: 'category_upload', label: 'Excel Upload & Viewer', icon: FileSpreadsheet, highlight: true },
+    { id: 'category_reconciliation', label: 'Category Reconciliation', icon: Scale },
     { id: 'master_merged', label: 'Food Items & Recipes', icon: TableProperties },
     { id: 'outlet_search', label: 'Outlet Search', icon: Search },
   ];
