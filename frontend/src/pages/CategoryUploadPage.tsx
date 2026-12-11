@@ -626,7 +626,7 @@ export const CategoryUploadPage: React.FC = () => {
             <span>Universal Excel &amp; CSV Viewer</span>
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Upload any Excel or CSV file from anywhere (Outlet Reports, POS Sales, Purchase/Order Reports, or any custom sheet) to inspect sales, purchases, and RMD %.
+            Upload Sales &amp; Purchase Excel/CSV files temporarily for this session to inspect RM %, Difference, and download reports (cleared automatically on refresh).
           </p>
         </div>
 
@@ -1044,7 +1044,7 @@ export const CategoryUploadPage: React.FC = () => {
 
           {/* Merged Totals KPI Strip */}
           {selectedOutlet === '__ALL__' && activeData.outlets.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
               <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
                 <p className="text-[11px] font-bold uppercase text-slate-400">Total Sales Qty</p>
                 <p className="text-xl font-extrabold text-emerald-700 mt-1">{formatNum(mergedTotals.salesQty)}</p>
@@ -1066,9 +1066,15 @@ export const CategoryUploadPage: React.FC = () => {
                 </p>
               </div>
               <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[11px] font-bold uppercase text-slate-400">Total Variance (S−P)</p>
-                <p className={`text-xl font-extrabold mt-1 ${mergedTotals.diffQty >= 0 ? 'text-blue-700' : 'text-rose-700'}`}>
-                  {mergedTotals.diffQty > 0 ? '+' : ''}{formatNum(mergedTotals.diffQty)}
+                <p className="text-[11px] font-bold uppercase text-slate-400">Diff (P − S)</p>
+                <p className={`text-xl font-extrabold mt-1 ${(mergedTotals.purchQty - mergedTotals.salesQty) >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                  {(mergedTotals.purchQty - mergedTotals.salesQty) > 0 ? '+' : ''}{formatNum(mergedTotals.purchQty - mergedTotals.salesQty)}
+                </p>
+              </div>
+              <div className="bg-blue-50/80 border border-blue-200 rounded-2xl p-4 shadow-sm">
+                <p className="text-[11px] font-bold uppercase text-blue-700">RM % (Purch/Sales)</p>
+                <p className="text-xl font-extrabold text-blue-900 mt-1">
+                  {mergedTotals.salesAmt > 0 ? `${((mergedTotals.purchAmt * 100) / mergedTotals.salesAmt).toFixed(2)}%` : 'N/A'}
                 </p>
               </div>
               <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 shadow-sm">
@@ -1347,6 +1353,9 @@ export const CategoryUploadPage: React.FC = () => {
                       <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-slate-50 border-r border-slate-200">
                         Diff (P − S)
                       </th>
+                      <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-blue-50/70 text-blue-900 border-r border-slate-200">
+                        RM %
+                      </th>
                       <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-slate-50 border-r border-slate-200">
                         RMD %
                       </th>
@@ -1398,6 +1407,15 @@ export const CategoryUploadPage: React.FC = () => {
                                   </td>
                                 );
                               })()}
+                              {(() => {
+                                const amts = outletAmountMap.get(o.outlet);
+                                const rm = amts && amts.salesAmt > 0 ? `${((amts.purchAmt * 100) / amts.salesAmt).toFixed(2)}%` : 'N/A';
+                                return (
+                                  <td className="py-3 px-4 text-right font-bold text-blue-800 border-r border-slate-100">
+                                    {rm}
+                                  </td>
+                                );
+                              })()}
                               <td className="py-3 px-4 text-right font-bold text-slate-900 border-r border-slate-100">
                                 {o.summary.rmd_pct.toFixed(2)}%
                               </td>
@@ -1436,6 +1454,13 @@ export const CategoryUploadPage: React.FC = () => {
                                 </td>
                               );
                             })()}
+                            <td className="py-3 px-4 text-right font-bold text-blue-800 border-r border-slate-100">
+                              {(() => {
+                                const sa = getItemAmt(item, 'sales');
+                                const pa = getItemAmt(item, 'purchase');
+                                return sa > 0 ? `${((pa * 100) / sa).toFixed(2)}%` : 'N/A';
+                              })()}
+                            </td>
                             <td className="py-3 px-4 text-right font-bold text-slate-900">
                               {item.rmd_pct.toFixed(2)}%
                             </td>
@@ -1468,6 +1493,9 @@ export const CategoryUploadPage: React.FC = () => {
                             </td>
                           );
                         })()}
+                        <td className="py-3 px-4 text-right font-mono text-blue-300 border-r border-slate-700">
+                          {mergedTotals.salesAmt > 0 ? `${((mergedTotals.purchAmt * 100) / mergedTotals.salesAmt).toFixed(2)}%` : 'N/A'}
+                        </td>
                         <td className="py-3 px-4 text-right font-mono text-indigo-300 border-r border-slate-700">
                           {mergedTotals.rmdPct.toFixed(2)}%
                         </td>
