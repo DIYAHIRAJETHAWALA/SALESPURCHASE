@@ -1,5 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import { loadPersisted, savePersisted } from '../utils/persistStorage';
+import React, { createContext, useContext, useState } from 'react';
 import type { RecipeBomItem } from '../utils/recipeBom';
 
 export interface ItemRow {
@@ -65,53 +64,8 @@ interface UploadedDataContextValue {
 const UploadedDataContext = createContext<UploadedDataContextValue | undefined>(undefined);
 
 export const UploadedDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // Temporary in-memory state: cleared automatically on page refresh or reopen
   const [datasets, setDatasets] = useState<UploadResult[]>([]);
-  const hydratedRef = useRef(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const localSaved = await loadPersisted<UploadResult[]>('uploaded_datasets');
-      if (!cancelled && Array.isArray(localSaved) && localSaved.length > 0) {
-        setDatasets((prev) => (prev.length === 0 ? localSaved : prev));
-      }
-      try {
-        const res = await fetch('/api/excel-upload/saved');
-        if (res.ok) {
-          const json = await res.json();
-          const serverSaved = Array.isArray(json?.datasets) ? (json.datasets as UploadResult[]) : [];
-          if (!cancelled) {
-            if ((!localSaved || localSaved.length === 0) && serverSaved.length > 0) {
-              setDatasets((prev) => (prev.length === 0 ? serverSaved : prev));
-              savePersisted('uploaded_datasets', serverSaved);
-            } else if (localSaved && localSaved.length > 0 && serverSaved.length === 0) {
-              fetch('/api/excel-upload/saved', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ datasets: localSaved }),
-              }).catch(() => {});
-            }
-          }
-        }
-      } catch {
-        // Offline or backend unavailable; local IndexedDB still works
-      }
-      hydratedRef.current = true;
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!hydratedRef.current) return;
-    savePersisted('uploaded_datasets', datasets);
-    fetch('/api/excel-upload/saved', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ datasets }),
-    }).catch(() => {});
-  }, [datasets]);
 
   return (
     <UploadedDataContext.Provider value={{ datasets, setDatasets }}>
