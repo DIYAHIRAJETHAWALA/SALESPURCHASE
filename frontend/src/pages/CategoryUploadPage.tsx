@@ -88,7 +88,7 @@ export const CategoryUploadPage: React.FC = () => {
   const [itemSearch, setItemSearch] = useState<string>('');
   const [hideZeroSales, setHideZeroSales] = useState<boolean>(false);
   const [itemTypeFilter, setItemTypeFilter] = useState<'all' | 'sales' | 'purchase'>('all');
-  const [coreItemsOnly, setCoreItemsOnly] = useState<boolean>(true);
+  const [coreItemsOnly, setCoreItemsOnly] = useState<boolean>(false);
   const [selectedFoodCategory, setSelectedFoodCategory] = useState<'__ALL__' | FoodCategory>('__ALL__');
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -1044,7 +1044,7 @@ export const CategoryUploadPage: React.FC = () => {
 
           {/* Merged Totals KPI Strip */}
           {selectedOutlet === '__ALL__' && activeData.outlets.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
               <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
                 <p className="text-[11px] font-bold uppercase text-slate-400">Total Sales Qty</p>
                 <p className="text-xl font-extrabold text-emerald-700 mt-1">{formatNum(mergedTotals.salesQty)}</p>
@@ -1066,10 +1066,21 @@ export const CategoryUploadPage: React.FC = () => {
                 </p>
               </div>
               <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[11px] font-bold uppercase text-slate-400">Diff (P − S)</p>
+                <p className="text-[11px] font-bold uppercase text-slate-400">Qty Diff (P − S)</p>
                 <p className={`text-xl font-extrabold mt-1 ${(mergedTotals.purchQty - mergedTotals.salesQty) >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                   {(mergedTotals.purchQty - mergedTotals.salesQty) > 0 ? '+' : ''}{formatNum(mergedTotals.purchQty - mergedTotals.salesQty)}
                 </p>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <p className="text-[11px] font-bold uppercase text-slate-400">Amt Diff (S − P)</p>
+                {(() => {
+                  const amtDiff = mergedTotals.salesAmt - mergedTotals.purchAmt;
+                  return (
+                    <p className={`text-xl font-extrabold mt-1 ${amtDiff >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                      {amtDiff > 0 ? '+' : ''}₹{amtDiff.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                    </p>
+                  );
+                })()}
               </div>
               <div className="bg-blue-50/80 border border-blue-200 rounded-2xl p-4 shadow-sm">
                 <p className="text-[11px] font-bold uppercase text-blue-700">RM % (Purch/Sales)</p>
@@ -1347,7 +1358,10 @@ export const CategoryUploadPage: React.FC = () => {
                         Purchase
                       </th>
                       <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-slate-50 border-r border-slate-200">
-                        Diff (P − S)
+                        Qty Diff (P − S)
+                      </th>
+                      <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-slate-50 border-r border-slate-200">
+                        Amt Diff (S − P)
                       </th>
                       <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-blue-50/70 text-blue-900 border-r border-slate-200">
                         RM %
@@ -1402,11 +1416,19 @@ export const CategoryUploadPage: React.FC = () => {
                               })()}
                               {(() => {
                                 const amts = outletAmountMap.get(o.outlet);
-                                const rm = amts && amts.salesAmt > 0 ? `${((amts.purchAmt * 100) / amts.salesAmt).toFixed(2)}%` : 'N/A';
+                                const sa = amts?.salesAmt || 0;
+                                const pa = amts?.purchAmt || 0;
+                                const amtDiff = sa - pa;
+                                const rm = sa > 0 ? `${((pa * 100) / sa).toFixed(2)}%` : 'N/A';
                                 return (
-                                  <td className="py-3 px-4 text-right font-bold text-blue-800 border-r border-slate-100">
-                                    {rm}
-                                  </td>
+                                  <>
+                                    <td className={`py-3 px-4 text-right font-bold border-r border-slate-100 ${amtDiff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                                      {amtDiff > 0 ? '+' : ''}₹{amtDiff.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                                    </td>
+                                    <td className="py-3 px-4 text-right font-bold text-blue-800 border-r border-slate-100">
+                                      {rm}
+                                    </td>
+                                  </>
                                 );
                               })()}
                             </tr>
@@ -1444,13 +1466,21 @@ export const CategoryUploadPage: React.FC = () => {
                                 </td>
                               );
                             })()}
-                            <td className="py-3 px-4 text-right font-bold text-blue-800 border-r border-slate-100">
-                              {(() => {
-                                const sa = getItemAmt(item, 'sales');
-                                const pa = getItemAmt(item, 'purchase');
-                                return sa > 0 ? `${((pa * 100) / sa).toFixed(2)}%` : 'N/A';
-                              })()}
-                            </td>
+                            {(() => {
+                              const sa = getItemAmt(item, 'sales');
+                              const pa = getItemAmt(item, 'purchase');
+                              const amtDiff = sa - pa;
+                              return (
+                                <>
+                                  <td className={`py-3 px-4 text-right font-bold border-r border-slate-100 ${amtDiff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                                    {amtDiff > 0 ? '+' : ''}₹{amtDiff.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                                  </td>
+                                  <td className="py-3 px-4 text-right font-bold text-blue-800 border-r border-slate-100">
+                                    {sa > 0 ? `${((pa * 100) / sa).toFixed(2)}%` : 'N/A'}
+                                  </td>
+                                </>
+                              );
+                            })()}
                           </tr>
                         ))}
                   </tbody>
@@ -1477,6 +1507,14 @@ export const CategoryUploadPage: React.FC = () => {
                           return (
                             <td className={`py-3 px-4 text-right font-mono border-r border-slate-700 ${diff >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
                               {diff > 0 ? `+${formatNum(diff)}` : formatNum(diff)}
+                            </td>
+                          );
+                        })()}
+                        {(() => {
+                          const amtDiff = mergedTotals.salesAmt - mergedTotals.purchAmt;
+                          return (
+                            <td className={`py-3 px-4 text-right font-mono border-r border-slate-700 ${amtDiff >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
+                              {amtDiff > 0 ? '+' : ''}₹{amtDiff.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                             </td>
                           );
                         })()}

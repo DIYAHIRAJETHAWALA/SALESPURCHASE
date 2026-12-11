@@ -616,6 +616,7 @@ def export_viewer_excel(payload: ExcelViewerExportPayload):
         "Purchase Units (Qty)",
         "Purchase Amount (INR)",
         "Diff (Purch - Sales)",
+        "Amt Diff (Sales - Purch)",
         "RM % (Purch Amt / Sales Amt)",
     ]
     ws.append(sum_headers)
@@ -635,8 +636,9 @@ def export_viewer_excel(payload: ExcelViewerExportPayload):
         ind = float(r.get("individual_sales") or 0)
         cmb = float(r.get("combo_sales") or 0)
         diff = pu - sq
+        amt_diff = sa - pa
         rm_pct = round((pa * 100.0) / sa, 2) if sa > 0 else "N/A"
-        ws.append([r.get("outlet", ""), ind, cmb, sq, sa, pp, pu, pa, diff, rm_pct])
+        ws.append([r.get("outlet", ""), ind, cmb, sq, sa, pp, pu, pa, diff, amt_diff, rm_pct])
         tot_ind += ind
         tot_cmb += cmb
         tot_sq += sq
@@ -647,8 +649,9 @@ def export_viewer_excel(payload: ExcelViewerExportPayload):
 
     if payload.summary_rows:
         tot_diff = tot_pu - tot_sq
+        tot_amt_diff = tot_sa - tot_pa
         tot_rm = round((tot_pa * 100.0) / tot_sa, 2) if tot_sa > 0 else "N/A"
-        ws.append(["Grand Total", tot_ind, tot_cmb, tot_sq, tot_sa, tot_pp, tot_pu, tot_pa, tot_diff, tot_rm])
+        ws.append(["Grand Total", tot_ind, tot_cmb, tot_sq, tot_sa, tot_pp, tot_pu, tot_pa, tot_diff, tot_amt_diff, tot_rm])
         last_r = ws.max_row
         for col_idx in range(1, len(sum_headers) + 1):
             c = ws.cell(last_r, col_idx)
@@ -673,6 +676,7 @@ def export_viewer_excel(payload: ExcelViewerExportPayload):
         "Purchase Units (Qty)",
         "Purchase Amount (INR)",
         "Diff (Purch - Sales)",
+        "Amt Diff (Sales - Purch)",
         "RM %",
     ]
     ws2.append(item_headers)
@@ -687,6 +691,7 @@ def export_viewer_excel(payload: ExcelViewerExportPayload):
         pu = float(it.get("purchase_units") or 0)
         pa = float(it.get("purchase_amount") or 0)
         diff = pu - sq
+        amt_diff = sa - pa
         rm_pct = round((pa * 100.0) / sa, 2) if sa > 0 else "N/A"
         ws2.append([
             it.get("outlet", ""),
@@ -701,6 +706,7 @@ def export_viewer_excel(payload: ExcelViewerExportPayload):
             pu,
             pa,
             diff,
+            amt_diff,
             rm_pct,
         ])
 
