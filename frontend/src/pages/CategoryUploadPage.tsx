@@ -1044,7 +1044,7 @@ export const CategoryUploadPage: React.FC = () => {
 
           {/* Merged Totals KPI Strip */}
           {selectedOutlet === '__ALL__' && activeData.outlets.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
                 <p className="text-[11px] font-bold uppercase text-slate-400">Total Sales Qty</p>
                 <p className="text-xl font-extrabold text-emerald-700 mt-1">{formatNum(mergedTotals.salesQty)}</p>
@@ -1076,10 +1076,6 @@ export const CategoryUploadPage: React.FC = () => {
                 <p className="text-xl font-extrabold text-blue-900 mt-1">
                   {mergedTotals.salesAmt > 0 ? `${((mergedTotals.purchAmt * 100) / mergedTotals.salesAmt).toFixed(2)}%` : 'N/A'}
                 </p>
-              </div>
-              <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[11px] font-bold uppercase text-indigo-700">Overall RMD %</p>
-                <p className="text-xl font-extrabold text-indigo-900 mt-1">{mergedTotals.rmdPct.toFixed(2)}%</p>
               </div>
             </div>
           )}
@@ -1356,9 +1352,6 @@ export const CategoryUploadPage: React.FC = () => {
                       <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-blue-50/70 text-blue-900 border-r border-slate-200">
                         RM %
                       </th>
-                      <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-slate-50 border-r border-slate-200">
-                        RMD %
-                      </th>
                     </tr>
                     <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
                       <th className="py-2.5 px-4 text-right whitespace-nowrap">Sales Qty</th>
@@ -1416,9 +1409,6 @@ export const CategoryUploadPage: React.FC = () => {
                                   </td>
                                 );
                               })()}
-                              <td className="py-3 px-4 text-right font-bold text-slate-900 border-r border-slate-100">
-                                {o.summary.rmd_pct.toFixed(2)}%
-                              </td>
                             </tr>
                           );
                         })
@@ -1461,9 +1451,6 @@ export const CategoryUploadPage: React.FC = () => {
                                 return sa > 0 ? `${((pa * 100) / sa).toFixed(2)}%` : 'N/A';
                               })()}
                             </td>
-                            <td className="py-3 px-4 text-right font-bold text-slate-900">
-                              {item.rmd_pct.toFixed(2)}%
-                            </td>
                           </tr>
                         ))}
                   </tbody>
@@ -1495,9 +1482,6 @@ export const CategoryUploadPage: React.FC = () => {
                         })()}
                         <td className="py-3 px-4 text-right font-mono text-blue-300 border-r border-slate-700">
                           {mergedTotals.salesAmt > 0 ? `${((mergedTotals.purchAmt * 100) / mergedTotals.salesAmt).toFixed(2)}%` : 'N/A'}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono text-indigo-300 border-r border-slate-700">
-                          {mergedTotals.rmdPct.toFixed(2)}%
                         </td>
                       </tr>
                     </tfoot>
@@ -1553,11 +1537,16 @@ export const CategoryUploadPage: React.FC = () => {
 
                 <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
-                    <span>RMD %</span>
-                    <Percent className="w-4 h-4 text-rose-500" />
+                    <span>RM %</span>
+                    <Percent className="w-4 h-4 text-blue-500" />
                   </div>
-                  <div className="text-2xl font-bold text-slate-900 mt-2">
-                    {activeOutletData.summary.rmd_pct.toFixed(2)}%
+                  <div className="text-2xl font-bold text-blue-800 mt-2">
+                    {(() => {
+                      const amts = outletAmountMap.get(activeOutletData.outlet);
+                      return amts && amts.salesAmt > 0
+                        ? `${((amts.purchAmt * 100) / amts.salesAmt).toFixed(2)}%`
+                        : 'N/A';
+                    })()}
                   </div>
                 </div>
               </div>
@@ -1826,7 +1815,7 @@ export const CategoryUploadPage: React.FC = () => {
                           Purchase
                         </th>
                         <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-slate-50">
-                          RMD %
+                          RM %
                         </th>
                       </tr>
                       <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
@@ -1852,8 +1841,12 @@ export const CategoryUploadPage: React.FC = () => {
                           <td className="py-3 px-4 text-right font-semibold text-amber-800 border-r border-slate-100">
                             {formatAmt(getItemAmt(item, 'purchase'))}
                           </td>
-                          <td className="py-3 px-4 text-right font-bold text-slate-900">
-                            {item.rmd_pct.toFixed(2)}%
+                          <td className="py-3 px-4 text-right font-bold text-blue-800">
+                            {(() => {
+                              const sa = getItemAmt(item, 'sales');
+                              const pa = getItemAmt(item, 'purchase');
+                              return sa > 0 ? `${((pa * 100) / sa).toFixed(2)}%` : 'N/A';
+                            })()}
                           </td>
                         </tr>
                       ))}
@@ -1870,7 +1863,7 @@ export const CategoryUploadPage: React.FC = () => {
                       const totSalesAmt = filteredItems.reduce((s, r) => s + getItemAmt(r, 'sales'), 0);
                       const totUnits = filteredItems.reduce((s, r) => s + r.purchase_units, 0);
                       const totPurchAmt = filteredItems.reduce((s, r) => s + getItemAmt(r, 'purchase'), 0);
-                      const totRmd = totSales > 0 ? (totUnits / totSales) * 100 : 0;
+                      const totRm = totSalesAmt > 0 ? `${((totPurchAmt * 100) / totSalesAmt).toFixed(2)}%` : 'N/A';
                       return (
                         <tfoot className="bg-slate-100 border-t-2 border-slate-300 text-xs font-bold text-slate-900">
                           <tr>
@@ -1889,8 +1882,8 @@ export const CategoryUploadPage: React.FC = () => {
                             <td className="py-3 px-4 text-right text-amber-900 border-r border-slate-200">
                               {formatAmt(totPurchAmt)}
                             </td>
-                            <td className="py-3 px-4 text-right text-slate-900">
-                              {totRmd.toFixed(2)}%
+                            <td className="py-3 px-4 text-right text-blue-800">
+                              {totRm}
                             </td>
                           </tr>
                         </tfoot>

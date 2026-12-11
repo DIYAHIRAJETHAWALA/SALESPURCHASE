@@ -615,7 +615,6 @@ def export_viewer_excel(payload: ExcelViewerExportPayload):
         "Purchase Amount (INR)",
         "Diff (Purch - Sales)",
         "RM % (Purch Amt / Sales Amt)",
-        "RMD % (Sales Qty / Purch Qty)",
     ]
     ws.append(sum_headers)
     for col_idx in range(1, len(sum_headers) + 1):
@@ -635,8 +634,7 @@ def export_viewer_excel(payload: ExcelViewerExportPayload):
         cmb = float(r.get("combo_sales") or 0)
         diff = pu - sq
         rm_pct = round((pa * 100.0) / sa, 2) if sa > 0 else "N/A"
-        rmd_pct = round((sq * 100.0) / pu, 2) if pu > 0 else 0.0
-        ws.append([r.get("outlet", ""), ind, cmb, sq, sa, pp, pu, pa, diff, rm_pct, rmd_pct])
+        ws.append([r.get("outlet", ""), ind, cmb, sq, sa, pp, pu, pa, diff, rm_pct])
         tot_ind += ind
         tot_cmb += cmb
         tot_sq += sq
@@ -648,8 +646,7 @@ def export_viewer_excel(payload: ExcelViewerExportPayload):
     if payload.summary_rows:
         tot_diff = tot_pu - tot_sq
         tot_rm = round((tot_pa * 100.0) / tot_sa, 2) if tot_sa > 0 else "N/A"
-        tot_rmd = round((tot_sq * 100.0) / tot_pu, 2) if tot_pu > 0 else 0.0
-        ws.append(["Grand Total", tot_ind, tot_cmb, tot_sq, tot_sa, tot_pp, tot_pu, tot_pa, tot_diff, tot_rm, tot_rmd])
+        ws.append(["Grand Total", tot_ind, tot_cmb, tot_sq, tot_sa, tot_pp, tot_pu, tot_pa, tot_diff, tot_rm])
         last_r = ws.max_row
         for col_idx in range(1, len(sum_headers) + 1):
             c = ws.cell(last_r, col_idx)
@@ -675,7 +672,6 @@ def export_viewer_excel(payload: ExcelViewerExportPayload):
         "Purchase Amount (INR)",
         "Diff (Purch - Sales)",
         "RM %",
-        "RMD %",
     ]
     ws2.append(item_headers)
     for col_idx in range(1, len(item_headers) + 1):
@@ -690,7 +686,6 @@ def export_viewer_excel(payload: ExcelViewerExportPayload):
         pa = float(it.get("purchase_amount") or 0)
         diff = pu - sq
         rm_pct = round((pa * 100.0) / sa, 2) if sa > 0 else "N/A"
-        rmd_pct = round((sq * 100.0) / pu, 2) if pu > 0 else 0.0
         ws2.append([
             it.get("outlet", ""),
             it.get("category", ""),
@@ -705,7 +700,6 @@ def export_viewer_excel(payload: ExcelViewerExportPayload):
             pa,
             diff,
             rm_pct,
-            rmd_pct,
         ])
 
     for col in ws2.columns:
