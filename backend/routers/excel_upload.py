@@ -5,8 +5,11 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 import openpyxl
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+import openpyxl
+from openpyxl.styles import Font, PatternFill, Alignment
 from backend.database import get_db
 from backend.models import PersistedDatasetStore
 from backend.parsers.manager import ParserManager
@@ -582,3 +585,139 @@ def put_saved_datasets(payload: SavedDatasetsPayload, db: Session = Depends(get_
         db.add(row)
     db.commit()
     return {"status": "saved", "count": len(payload.datasets)}
+
+
+class ExcelViewerExportPayload(BaseModel):
+    filename_prefix: str = "Sales_Purchase_Difference_RM"
+    summary_rows: list = []
+    item_rows: list = []
+
+
+@router.post("/export")
+def export_viewer_excel(payload: ExcelViewerExportPayload):
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Outlet Summary & RM%"
+
+    header_fill = PatternFill(start_color="1E293B", end_color="1E293B", fill_type="solid")
+    header_font = Font(color="FFFFFF", bold=True, size=10)
+    total_fill = PatternFill(start_color="0F172A", end_color="0F172A", fill_type="solid")
+    total_font = Font(color="FFFFFF", bold=True, size=10)
+
+    sum_headers = [
+        "Outlet Name",
+        "Individual Sales",
+        "Combo Sales",
+        "Total Sales Qty",
+        "Sales Amount (INR)",
+        "Purchase Packs",
+        "Purchase Units (Qty)",
+        "Purchase Amount (INR)",
+        "Diff (Purch - Sales)",
+        "RM % (Purch Amt / Sales Amt)",
+        "RMD % (Sales Qty / Purch Qty)",
+    ]
+    ws.append(sum_headers)
+    for col_idx in range(1, len(sum_headers) + 1):
+        cell = ws.cell(1, col_idx)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center" if col_idx > 1 else "left")
+
+    tot_ind = tot_cmb = tot_sq = tot_sa = tot_pp = tot_pu = tot_pa = 0.0
+    for r in payload.summary_rows:
+        sq = float(r.get("total_sales_qty") or 0)
+        sa = float(r.get("sales_amount") or 0)
+        pp = float(r.get("purchase_packs") or 0)
+        pu = float(r.get("purchase_units") or 0)
+        pa = float(r.get("purchase_amount") or 0)
+        ind = float(r.get("individual_sales") or 0)
+        cmb = float(r.get("combo_sales") or 0)
+        diff = pu - sq
+        rm_pct = round((pa * 100.0) / sa, 2) if sa > 0 else "N/A"
+        rmd_pct = round((sq * 100.0) / pu, 2) if pu > 0 else 0.0
+        ws.append([r.get("outlet", ""), ind, cmb, sq, sa, pp, pu, pa, diff, rm_pct, rmd_pct])
+        tot_ind += ind
+        tot_cmb += cmb
+        tot_sq += sq
+        tot_sa += sa
+        tot_pp += pp
+        tot_pu += pu
+        tot_pa += pa
+
+    if payload.summary_rows:
+        tot_diff = tot_pu - tot_sq
+        tot_rm = round((tot_pa * 100.0) / tot_sa, 2) if tot_sa > 0 else "N/A"
+        tot_rmd = round((tot_sq * 100.0) / tot_pu, 2) if tot_pu > 0 else 0.0
+        ws.append(["Grand Total", tot_ind, tot_cmb, tot_sq, tot_sa, tot_pp, tot_pu, tot_pa, tot_diff, tot_rm, tot_rmd])
+        last_r = ws.max_row
+        for col_idx in range(1, len(sum_headers) + 1):
+            c = ws.cell(last_r, col_idx)
+            c.fill = total_fill
+            c.font = total_font
+
+    for col in ws.columns:
+        max_len = max((len(str(cell.value or "")) for cell in col), default=10)
+        ws.column_dimensions[col[0].column_letter].width = min(max_len + 4, 42)
+
+    ws2 = wb.create_sheet("Item-Wise Sales & Purchase")
+    item_headers = [
+        "Outlet Name",
+        "Category",
+        "Item Name",
+        "Size / Pack",
+        "Individual Sales",
+        "Combo Sales",
+        "Total Sales Qty",
+        "Sales Amount (INR)",
+        "Purchase Packs",
+        "Purchase Units (Qty)",
+        "Purchase Amount (INR)",
+        "Diff (Purch - Sales)",
+        "RM %",
+        "RMD %",
+    ]
+    ws2.append(item_headers)
+    for col_idx in range(1, len(item_headers) + 1):
+        cell = ws2.cell(1, col_idx)
+        cell.fill = header_fill
+        cell.font = header_font
+
+    for it in payload.item_rows:
+        sq = float(it.get("sales_qty") or 0)
+        sa = float(it.get("sales_amount") or 0)
+        pu = float(it.get("purchase_units") or 0)
+        pa = float(it.get("purchase_amount") or 0)
+        diff = pu - sq
+        rm_pct = round((pa * 100.0) / sa, 2) if sa > 0 else "N/A"
+        rmd_pct = round((sq * 100.0) / pu, 2) if pu > 0 else 0.0
+        ws2.append([
+            it.get("outlet", ""),
+            it.get("category", ""),
+            it.get("name", ""),
+            it.get("size", ""),
+            float(it.get("individual_sales") or 0),
+            float(it.get("combo_sales") or 0),
+            sq,
+            sa,
+            float(it.get("purchase_packs") or 0),
+            pu,
+            pa,
+            diff,
+            rm_pct,
+            rmd_pct,
+        ])
+
+    for col in ws2.columns:
+        max_len = max((len(str(cell.value or "")) for cell in col), default=10)
+        ws2.column_dimensions[col[0].column_letter].width = min(max_len + 4, 42)
+
+    out = io.BytesIO()
+    wb.save(out)
+    out.seek(0)
+    safe_name = "".join(ch if ch.isalnum() or ch in ("_", "-") else "_" for ch in payload.filename_prefix)
+    return StreamingResponse(
+        out,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={safe_name}.xlsx"},
+    )

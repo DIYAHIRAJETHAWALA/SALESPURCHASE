@@ -24,6 +24,7 @@ import {
   CheckCircle2,
   Calendar,
   X,
+  Download,
 } from 'lucide-react';
 
 const isJunkItemName = (name: string): boolean => {
@@ -518,6 +519,87 @@ export const CategoryUploadPage: React.FC = () => {
     });
   }, [activeOutletData, selectedItem, itemSearch, hideZeroSales, itemTypeFilter]);
 
+  const handleDownloadExcel = async () => {
+    if (!activeData) return;
+    const summaryOutlets =
+      selectedOutlet === '__ALL__'
+        ? filteredOutlets
+        : activeOutletData
+        ? [activeOutletData]
+        : [];
+    const summary_rows = summaryOutlets.map((o) => {
+      const amts = outletAmountMap.get(o.outlet) || { salesAmt: 0, purchAmt: 0 };
+      return {
+        outlet: o.outlet,
+        individual_sales: o.summary.individual_sales,
+        combo_sales: o.summary.combo_sales,
+        total_sales_qty: o.summary.total_sales_qty,
+        sales_amount: amts.salesAmt,
+        purchase_packs: o.summary.purchase_packs,
+        purchase_units: o.summary.purchase_units,
+        purchase_amount: amts.purchAmt,
+      };
+    });
+
+    const item_rows =
+      selectedOutlet === '__ALL__'
+        ? (selectedItem === '__SUMMARY__'
+            ? filteredOutlets.flatMap((o) =>
+                o.items.map((it) => ({ outlet: o.outlet, item: it }))
+              )
+            : filteredAllOutletItems
+          ).map(({ outlet, item }) => ({
+            outlet,
+            category: getFoodCategory(item.name),
+            name: item.name,
+            size: item.size || '',
+            individual_sales: item.individual_sales,
+            combo_sales: item.combo_sales,
+            sales_qty: item.sales_qty,
+            sales_amount: item.sales_amount || 0,
+            purchase_packs: item.purchase_packs,
+            purchase_units: item.purchase_units,
+            purchase_amount: item.purchase_amount || 0,
+          }))
+        : filteredItems.map((item) => ({
+            outlet: selectedOutlet,
+            category: getFoodCategory(item.name),
+            name: item.name,
+            size: item.size || '',
+            individual_sales: item.individual_sales,
+            combo_sales: item.combo_sales,
+            sales_qty: item.sales_qty,
+            sales_amount: item.sales_amount || 0,
+            purchase_packs: item.purchase_packs,
+            purchase_units: item.purchase_units,
+            purchase_amount: item.purchase_amount || 0,
+          }));
+
+    const res = await fetch('/api/excel-upload/export', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        filename_prefix:
+          selectedOutlet === '__ALL__'
+            ? `All_Outlets_Sales_Purchase_RM_${selectedFoodCategory === '__ALL__' ? 'All' : selectedFoodCategory}`
+            : `${selectedOutlet}_Sales_Purchase_RM`,
+        summary_rows,
+        item_rows,
+      }),
+    });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download =
+      selectedOutlet === '__ALL__'
+        ? 'Sales_Purchase_Difference_RM_Report.xlsx'
+        : `${selectedOutlet.replace(/[^a-zA-Z0-9_-]/g, '_')}_Sales_Purchase_RM.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const formatNum = (n: number) =>
     Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
@@ -605,9 +687,20 @@ export const CategoryUploadPage: React.FC = () => {
           </button>
 
           {datasets.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
+            <>
+              <button
+                type="button"
+                onClick={handleDownloadExcel}
+                disabled={!activeData}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-semibold text-sm shadow-sm transition-colors"
+                title="Download Excel report with Sales, Purchase, Difference, and RM%"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download Excel (RM%)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                 setDatasets([]);
                 setActiveCategoryIdx(-1);
                 setSelectedOutlet('');
@@ -620,6 +713,7 @@ export const CategoryUploadPage: React.FC = () => {
               <X className="w-4 h-4" />
               <span>Clear</span>
             </button>
+            </>
           )}
         </div>
       </div>
