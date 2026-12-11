@@ -3,6 +3,7 @@ import { Sidebar } from './components/Sidebar';
 import { UploadedDataProvider } from './context/UploadedDataContext';
 import { CategoryUploadPage } from './pages/CategoryUploadPage';
 import { PurchaseSalesAnalysisPage } from './pages/PurchaseSalesAnalysisPage';
+import { OutletManagementPage } from './pages/OutletManagementPage';
 import { CombinedUploadPage } from './pages/CombinedUploadPage';
 import { MasterMergedPage } from './pages/MasterMergedPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -40,6 +41,8 @@ export function App() {
         return <CategoryUploadPage />;
       case 'purchase_sales_analysis':
         return <PurchaseSalesAnalysisPage />;
+      case 'outlet_management':
+        return <OutletManagementPage />;
       case 'master_merged':
         return <MasterMergedPage onSelectOutlet={handleSelectOutlet} />;
       case 'combined_upload':

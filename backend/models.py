@@ -161,3 +161,161 @@ class PersistedDatasetStore(Base):
     store_key = Column(String(100), unique=True, nullable=False, index=True)
     payload_json = Column(Text, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# ---------------------------------------------------------------------------
+# Restaurant / Outlet Item, Variant, Recipe, Purchase & Stock Management Tables
+# ---------------------------------------------------------------------------
+
+class RmCategory(Base):
+    __tablename__ = "rm_categories"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    name = Column(String(100), unique=True, nullable=False, index=True)
+    description = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    food_items = relationship("RmFoodItem", back_populates="category", cascade="all, delete-orphan")
+
+
+class RmFoodItem(Base):
+    __tablename__ = "rm_food_items"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    category_id = Column(Integer, ForeignKey("rm_categories.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(150), nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    category = relationship("RmCategory", back_populates="food_items")
+    variants = relationship("RmItemVariant", back_populates="food_item", cascade="all, delete-orphan")
+
+
+class RmItemVariant(Base):
+    __tablename__ = "rm_item_variants"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    food_item_id = Column(Integer, ForeignKey("rm_food_items.id", ondelete="CASCADE"), nullable=False, index=True)
+    variant_name = Column(String(100), nullable=False)  # e.g., Small, Big, Bigger, Standard
+    csv_aliases_json = Column(Text, nullable=True)      # JSON list of CSV item names matching this variant
+    sale_price = Column(Float, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    food_item = relationship("RmFoodItem", back_populates="variants")
+    recipes = relationship("RmRecipe", back_populates="variant", cascade="all, delete-orphan")
+    sales = relationship("RmSale", back_populates="variant", cascade="all, delete-orphan")
+
+
+class RmRawMaterial(Base):
+    __tablename__ = "rm_raw_materials"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    name = Column(String(150), unique=True, nullable=False, index=True)
+    default_unit = Column(String(30), nullable=False, default="Gram")  # Gram, KG, ML, Litre, Piece
+    pack_size = Column(Float, nullable=True)
+    pack_unit = Column(String(30), nullable=True)
+    default_rate = Column(Float, nullable=True)  # Rate per default_unit or KG/Litre/Piece
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class RmRecipe(Base):
+    __tablename__ = "rm_recipes"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    variant_id = Column(Integer, ForeignKey("rm_item_variants.id", ondelete="CASCADE"), nullable=False, index=True)
+    version = Column(Integer, default=1, nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)
+    notes = Column(String(255), nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    variant = relationship("RmItemVariant", back_populates="recipes")
+    ingredients = relationship("RmRecipeIngredient", back_populates="recipe", cascade="all, delete-orphan")
+
+
+class RmRecipeIngredient(Base):
+    __tablename__ = "rm_recipe_ingredients"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    recipe_id = Column(Integer, ForeignKey("rm_recipes.id", ondelete="CASCADE"), nullable=False, index=True)
+    raw_material_id = Column(Integer, ForeignKey("rm_raw_materials.id", ondelete="CASCADE"), nullable=False, index=True)
+    quantity_required = Column(Float, nullable=False)
+    unit = Column(String(30), nullable=False)  # Gram, KG, ML, Litre, Piece
+
+    recipe = relationship("RmRecipe", back_populates="ingredients")
+    raw_material = relationship("RmRawMaterial")
+
+
+class RmSupplier(Base):
+    __tablename__ = "rm_suppliers"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    name = Column(String(150), unique=True, nullable=False, index=True)
+    contact = Column(String(100), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class RmPurchase(Base):
+    __tablename__ = "rm_purchases"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    outlet_id = Column(Integer, ForeignKey("outlets.id", ondelete="CASCADE"), nullable=False, index=True)
+    raw_material_id = Column(Integer, ForeignKey("rm_raw_materials.id", ondelete="CASCADE"), nullable=False, index=True)
+    supplier_id = Column(Integer, ForeignKey("rm_suppliers.id", ondelete="SET NULL"), nullable=True)
+    purchase_date = Column(String(20), nullable=False, index=True)  # YYYY-MM-DD
+    quantity = Column(Float, nullable=False)
+    unit = Column(String(30), nullable=False)
+    rate = Column(Float, nullable=True)
+    total_amount = Column(Float, nullable=True)
+    notes = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    outlet = relationship("Outlet")
+    raw_material = relationship("RmRawMaterial")
+    supplier = relationship("RmSupplier")
+
+
+class RmSale(Base):
+    __tablename__ = "rm_sales"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    outlet_id = Column(Integer, ForeignKey("outlets.id", ondelete="CASCADE"), nullable=False, index=True)
+    variant_id = Column(Integer, ForeignKey("rm_item_variants.id", ondelete="SET NULL"), nullable=True, index=True)
+    raw_item_name = Column(String(255), nullable=False)
+    sale_date = Column(String(20), nullable=False, index=True)   # YYYY-MM-DD (start date)
+    end_date = Column(String(20), nullable=True, index=True)
+    quantity = Column(Float, nullable=False, default=0.0)
+    amount = Column(Float, nullable=False, default=0.0)
+    source_file = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    outlet = relationship("Outlet")
+    variant = relationship("RmItemVariant", back_populates="sales")
+
+
+class RmWastage(Base):
+    __tablename__ = "rm_wastage"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    outlet_id = Column(Integer, ForeignKey("outlets.id", ondelete="CASCADE"), nullable=False, index=True)
+    raw_material_id = Column(Integer, ForeignKey("rm_raw_materials.id", ondelete="CASCADE"), nullable=False, index=True)
+    wastage_date = Column(String(20), nullable=False, index=True)
+    quantity = Column(Float, nullable=False)
+    unit = Column(String(30), nullable=False)
+    reason = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    outlet = relationship("Outlet")
+    raw_material = relationship("RmRawMaterial")
+
+
+class RmStockTransaction(Base):
+    __tablename__ = "rm_stock_transactions"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    outlet_id = Column(Integer, ForeignKey("outlets.id", ondelete="CASCADE"), nullable=False, index=True)
+    raw_material_id = Column(Integer, ForeignKey("rm_raw_materials.id", ondelete="CASCADE"), nullable=False, index=True)
+    tx_type = Column(String(30), nullable=False)  # purchase, consumption, wastage, adjustment
+    quantity_base = Column(Float, nullable=False)
+    base_unit = Column(String(30), nullable=False)
+    tx_date = Column(String(20), nullable=False, index=True)
+    ref_note = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
