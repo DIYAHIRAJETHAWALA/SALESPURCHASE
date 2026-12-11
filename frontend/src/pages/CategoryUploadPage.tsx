@@ -1222,11 +1222,8 @@ export const CategoryUploadPage: React.FC = () => {
                           <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600 z-10">
                             <tr>
                               <th className="py-2.5 px-3">Outlet</th>
-                              <th className="py-2.5 px-3">Item Name</th>
-                              <th className="py-2.5 px-3">Size</th>
-                              <th className="py-2.5 px-3 text-right">Indiv</th>
-                              <th className="py-2.5 px-3 text-right">Combo</th>
-                              <th className="py-2.5 px-3 text-right">Total Sales</th>
+                              <th className="py-2.5 px-3">Food Item Name</th>
+                              <th className="py-2.5 px-3 text-right">Sales Qty</th>
                               <th className="py-2.5 px-3 text-right">Sales Amt (₹)</th>
                             </tr>
                           </thead>
@@ -1257,25 +1254,20 @@ export const CategoryUploadPage: React.FC = () => {
                                     {item.name}
                                   </button>
                                 </td>
-                                <td className="py-2.5 px-3 text-xs text-slate-500">{item.size || '-'}</td>
-                                <td className="py-2.5 px-3 text-right text-slate-700">{formatNum(item.individual_sales)}</td>
-                                <td className="py-2.5 px-3 text-right text-indigo-700">{formatNum(item.combo_sales)}</td>
                                 <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{formatNum(item.sales_qty)}</td>
                                 <td className="py-2.5 px-3 text-right font-semibold text-emerald-800">{formatAmt(getItemAmt(item, 'sales'))}</td>
                               </tr>
                             ))}
                             {salesRows.length === 0 && (
                               <tr>
-                                <td colSpan={7} className="py-8 text-center text-slate-400">No sales items match filter.</td>
+                                <td colSpan={4} className="py-8 text-center text-slate-400">No sales items match filter.</td>
                               </tr>
                             )}
                           </tbody>
                           {salesRows.length > 0 && (
                             <tfoot className="bg-slate-900 text-white text-xs font-bold sticky bottom-0">
                               <tr>
-                                <td colSpan={3} className="py-2.5 px-3">Grand Total ({salesRows.length} rows)</td>
-                                <td className="py-2.5 px-3 text-right font-mono">{formatNum(salesRows.reduce((s, r) => s + r.item.individual_sales, 0))}</td>
-                                <td className="py-2.5 px-3 text-right font-mono text-indigo-300">{formatNum(salesRows.reduce((s, r) => s + r.item.combo_sales, 0))}</td>
+                                <td colSpan={2} className="py-2.5 px-3">Grand Total ({salesRows.length} rows)</td>
                                 <td className="py-2.5 px-3 text-right font-mono text-emerald-300">{formatNum(salesRows.reduce((s, r) => s + r.item.sales_qty, 0))}</td>
                                 <td className="py-2.5 px-3 text-right font-mono text-emerald-200">{formatAmt(totalSAmt)}</td>
                               </tr>
@@ -1300,9 +1292,8 @@ export const CategoryUploadPage: React.FC = () => {
                           <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600 z-10">
                             <tr>
                               <th className="py-2.5 px-3">Outlet</th>
-                              <th className="py-2.5 px-3">Item Name</th>
-                              <th className="py-2.5 px-3 text-right">Packs</th>
-                              <th className="py-2.5 px-3 text-right">Units (Total Qty)</th>
+                              <th className="py-2.5 px-3">Food Item Name</th>
+                              <th className="py-2.5 px-3 text-right">Purchase Qty</th>
                               <th className="py-2.5 px-3 text-right">Purch Amt (₹)</th>
                               <th className="py-2.5 px-3 text-right">Sales Qty</th>
                               <th className="py-2.5 px-3 text-right">Diff (P − S)</th>
@@ -1326,13 +1317,7 @@ export const CategoryUploadPage: React.FC = () => {
                                   </td>
                                   <td className="py-2.5 px-3 font-medium text-slate-900">
                                     <span>{item.name}</span>
-                                    {item.size && (
-                                      <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-semibold">
-                                        {item.size}
-                                      </span>
-                                    )}
                                   </td>
-                                  <td className="py-2.5 px-3 text-right text-slate-700">{formatNum(item.purchase_packs)}</td>
                                   <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_units)}</td>
                                   <td className="py-2.5 px-3 text-right font-semibold text-amber-800">{formatAmt(getItemAmt(item, 'purchase'))}</td>
                                   <td className="py-2.5 px-3 text-right font-semibold text-emerald-700">{formatNum(matchedSales)}</td>
@@ -1344,7 +1329,7 @@ export const CategoryUploadPage: React.FC = () => {
                             })}
                             {purchRows.length === 0 && (
                               <tr>
-                                <td colSpan={7} className="py-8 text-center text-slate-400">No purchase items match filter.</td>
+                                <td colSpan={6} className="py-8 text-center text-slate-400">No purchase items match filter.</td>
                               </tr>
                             )}
                           </tbody>
@@ -1352,7 +1337,6 @@ export const CategoryUploadPage: React.FC = () => {
                             <tfoot className="bg-slate-900 text-white text-xs font-bold sticky bottom-0">
                               <tr>
                                 <td colSpan={2} className="py-2.5 px-3">Grand Total ({purchRows.length} rows)</td>
-                                <td className="py-2.5 px-3 text-right font-mono">{formatNum(purchRows.reduce((s, r) => s + r.item.purchase_packs, 0))}</td>
                                 <td className="py-2.5 px-3 text-right font-mono text-amber-300">{formatNum(totalP)}</td>
                                 <td className="py-2.5 px-3 text-right font-mono text-amber-200">{formatAmt(totalPAmt)}</td>
                                 <td className="py-2.5 px-3 text-right font-mono text-emerald-300">{formatNum(totalS)}</td>
@@ -1380,22 +1364,14 @@ export const CategoryUploadPage: React.FC = () => {
                         Outlet Name
                       </th>
                       {selectedItem !== '__SUMMARY__' && (
-                        <>
-                          <th rowSpan={2} className="py-3 px-4 align-bottom bg-slate-50 border-r border-slate-200">
-                            Item Name
-                          </th>
-                          <th rowSpan={2} className="py-3 px-4 align-bottom bg-slate-50 border-r border-slate-200">
-                            Size / Variant
-                          </th>
-                          <th rowSpan={2} className="py-3 px-4 align-bottom bg-slate-50 border-r border-slate-200">
-                            Menu Ref
-                          </th>
-                        </>
+                        <th rowSpan={2} className="py-3 px-4 align-bottom bg-slate-50 border-r border-slate-200">
+                          Food Item Name
+                        </th>
                       )}
-                      <th colSpan={4} className="py-2 px-4 text-center bg-blue-50/70 text-blue-800 border-b border-r border-slate-200">
+                      <th colSpan={2} className="py-2 px-4 text-center bg-blue-50/70 text-blue-800 border-b border-r border-slate-200">
                         Sales
                       </th>
-                      <th colSpan={3} className="py-2 px-4 text-center bg-amber-50/70 text-amber-800 border-b border-r border-slate-200">
+                      <th colSpan={2} className="py-2 px-4 text-center bg-amber-50/70 text-amber-800 border-b border-r border-slate-200">
                         Purchase
                       </th>
                       <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-slate-50 border-r border-slate-200">
@@ -1404,38 +1380,17 @@ export const CategoryUploadPage: React.FC = () => {
                       <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-slate-50 border-r border-slate-200">
                         RMD %
                       </th>
-                      {selectedItem === '__SUMMARY__' && uniqueItemNames.length > 0 && (
-                        <th
-                          colSpan={uniqueItemNames.length}
-                          className="py-2 px-4 text-center bg-slate-100 text-slate-700 border-b border-r border-slate-200"
-                        >
-                          Item Name (Individual Sales Qty)
-                        </th>
-                      )}
                     </tr>
                     <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                      <th className="py-2.5 px-4 text-right whitespace-nowrap">Individual</th>
-                      <th className="py-2.5 px-4 text-right whitespace-nowrap">Combo</th>
-                      <th className="py-2.5 px-4 text-right whitespace-nowrap">Total Sales Qty</th>
+                      <th className="py-2.5 px-4 text-right whitespace-nowrap">Sales Qty</th>
                       <th className="py-2.5 px-4 text-right whitespace-nowrap border-r border-slate-200">Sales Amt (₹)</th>
-                      <th className="py-2.5 px-4 text-right whitespace-nowrap">Packs</th>
-                      <th className="py-2.5 px-4 text-right whitespace-nowrap">Units (Total Qty)</th>
+                      <th className="py-2.5 px-4 text-right whitespace-nowrap">Purchase Qty</th>
                       <th className="py-2.5 px-4 text-right whitespace-nowrap border-r border-slate-200">Purch Amt (₹)</th>
-                      {selectedItem === '__SUMMARY__' &&
-                        uniqueItemNames.map((itemName) => (
-                          <th
-                            key={itemName}
-                            className="py-2.5 px-3 text-right whitespace-nowrap border-r border-slate-200"
-                          >
-                            {itemName}
-                          </th>
-                        ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
                     {selectedItem === '__SUMMARY__'
                       ? filteredOutlets.map((o) => {
-                          const itemQtyMap = new Map(o.items.map((it) => [it.name, it.individual_sales]));
                           return (
                             <tr
                               key={o.outlet}
@@ -1449,12 +1404,6 @@ export const CategoryUploadPage: React.FC = () => {
                               <td className="py-3 px-4 font-semibold text-blue-700 hover:underline sticky left-0 bg-white border-r border-slate-100 whitespace-nowrap">
                                 {o.outlet}
                               </td>
-                              <td className="py-3 px-4 text-right font-medium text-slate-700">
-                                {formatNum(o.summary.individual_sales)}
-                              </td>
-                              <td className="py-3 px-4 text-right font-medium text-indigo-700">
-                                {formatNum(o.summary.combo_sales)}
-                              </td>
                               <td className="py-3 px-4 text-right font-bold text-emerald-700">
                                 {formatNum(o.summary.total_sales_qty)}
                               </td>
@@ -1462,9 +1411,6 @@ export const CategoryUploadPage: React.FC = () => {
                                 {outletAmountMap.get(o.outlet)?.salesAmt
                                   ? `₹${outletAmountMap.get(o.outlet)!.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
                                   : '—'}
-                              </td>
-                              <td className="py-3 px-4 text-right font-medium text-slate-700">
-                                {formatNum(o.summary.purchase_packs)}
                               </td>
                               <td className="py-3 px-4 text-right font-bold text-amber-700">
                                 {formatNum(o.summary.purchase_units)}
@@ -1485,19 +1431,6 @@ export const CategoryUploadPage: React.FC = () => {
                               <td className="py-3 px-4 text-right font-bold text-slate-900 border-r border-slate-100">
                                 {o.summary.rmd_pct.toFixed(2)}%
                               </td>
-                              {uniqueItemNames.map((itemName) => {
-                                const val = itemQtyMap.get(itemName) ?? 0;
-                                return (
-                                  <td
-                                    key={itemName}
-                                    className={`py-3 px-3 text-right border-r border-slate-100 ${
-                                      val > 0 ? 'font-medium text-slate-800' : 'text-slate-400'
-                                    }`}
-                                  >
-                                    {formatNum(val)}
-                                  </td>
-                                );
-                              })}
                             </tr>
                           );
                         })
@@ -1513,42 +1446,17 @@ export const CategoryUploadPage: React.FC = () => {
                               {outlet}
                             </td>
                             <td className="py-3 px-4 font-semibold text-slate-900">{item.name}</td>
-                            <td className="py-3 px-4 text-slate-600">
-                              {item.size ? (
-                                <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-xs font-semibold">
-                                  {item.size}
-                                </span>
-                              ) : (
-                                '-'
-                              )}
-                            </td>
-                            <td className="py-3 px-4 text-xs text-slate-500">{item.menu_ref || '-'}</td>
-                            <td className="py-3 px-4 text-right font-medium text-slate-700">
-                              {formatNum(item.individual_sales)}
-                            </td>
-                            <td className="py-3 px-4 text-right font-medium text-indigo-700">
-                              {formatNum(item.combo_sales)}
-                            </td>
                             <td className="py-3 px-4 text-right font-bold text-emerald-700">
                               {formatNum(item.sales_qty)}
                             </td>
                             <td className="py-3 px-4 text-right font-semibold text-emerald-800 border-r border-slate-100">
-                              {(() => {
-                                const p = parseFloat(String(item.menu_ref || '').replace(/[^0-9.]/g, '')) || 0;
-                                return p > 0 && item.sales_qty > 0 ? `₹${(p * item.sales_qty).toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—';
-                              })()}
-                            </td>
-                            <td className="py-3 px-4 text-right font-medium text-slate-700">
-                              {formatNum(item.purchase_packs)}
+                              {formatAmt(getItemAmt(item, 'sales'))}
                             </td>
                             <td className="py-3 px-4 text-right font-bold text-amber-700">
                               {formatNum(item.purchase_units)}
                             </td>
                             <td className="py-3 px-4 text-right font-semibold text-amber-800 border-r border-slate-100">
-                              {(() => {
-                                const p = parseFloat(String(item.menu_ref || '').replace(/[^0-9.]/g, '')) || 0;
-                                return p > 0 && item.purchase_units > 0 ? `₹${(p * item.purchase_units).toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—';
-                              })()}
+                              {formatAmt(getItemAmt(item, 'purchase'))}
                             </td>
                             {(() => {
                               const diff = item.purchase_units - item.sales_qty;
@@ -1567,25 +1475,14 @@ export const CategoryUploadPage: React.FC = () => {
                   {selectedItem === '__SUMMARY__' && filteredOutlets.length > 0 && (
                     <tfoot className="bg-slate-900 text-white font-bold text-xs">
                       <tr>
-                        <td
-                          className="py-3 px-4 sticky left-0 bg-slate-900 border-r border-slate-700"
-                        >
+                        <td className="py-3 px-4 sticky left-0 bg-slate-900 border-r border-slate-700">
                           Grand Total ({filteredOutlets.length} outlets)
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono">
-                          {formatNum(filteredOutlets.reduce((s, o) => s + o.summary.individual_sales, 0))}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono text-indigo-300">
-                          {formatNum(filteredOutlets.reduce((s, o) => s + o.summary.combo_sales, 0))}
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-emerald-300">
                           {formatNum(mergedTotals.salesQty)}
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-emerald-200 border-r border-slate-700">
                           {mergedTotals.salesAmt > 0 ? `₹${mergedTotals.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—'}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono">
-                          {formatNum(filteredOutlets.reduce((s, o) => s + o.summary.purchase_packs, 0))}
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-amber-300">
                           {formatNum(mergedTotals.purchQty)}
@@ -1604,9 +1501,6 @@ export const CategoryUploadPage: React.FC = () => {
                         <td className="py-3 px-4 text-right font-mono text-indigo-300 border-r border-slate-700">
                           {mergedTotals.rmdPct.toFixed(2)}%
                         </td>
-                        {uniqueItemNames.length > 0 && (
-                          <td colSpan={uniqueItemNames.length} className="py-3 px-4 bg-slate-900" />
-                        )}
                       </tr>
                     </tfoot>
                   )}
@@ -1624,27 +1518,7 @@ export const CategoryUploadPage: React.FC = () => {
           {/* Outlet Summary KPIs */}
           {activeOutletData && (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-4">
-                <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                  <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
-                    <span>Individual Sales</span>
-                    <Layers className="w-4 h-4 text-blue-500" />
-                  </div>
-                  <div className="text-2xl font-bold text-slate-900 mt-2">
-                    {formatNum(activeOutletData.summary.individual_sales)}
-                  </div>
-                </div>
-
-                <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                  <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
-                    <span>Combo Sales</span>
-                    <Layers className="w-4 h-4 text-indigo-500" />
-                  </div>
-                  <div className="text-2xl font-bold text-indigo-700 mt-2">
-                    {formatNum(activeOutletData.summary.combo_sales)}
-                  </div>
-                </div>
-
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
                     <span>Total Sales Qty</span>
@@ -1657,17 +1531,7 @@ export const CategoryUploadPage: React.FC = () => {
 
                 <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
-                    <span>Purchase Packs</span>
-                    <Package className="w-4 h-4 text-amber-500" />
-                  </div>
-                  <div className="text-2xl font-bold text-slate-900 mt-2">
-                    {formatNum(activeOutletData.summary.purchase_packs)}
-                  </div>
-                </div>
-
-                <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                  <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
-                    <span>Total Purchase (Units)</span>
+                    <span>Total Purchase Qty</span>
                     <Package className="w-4 h-4 text-orange-500" />
                   </div>
                   <div className="text-2xl font-bold text-orange-700 mt-2">
@@ -1862,11 +1726,8 @@ export const CategoryUploadPage: React.FC = () => {
                           <table className="w-full text-left border-collapse text-sm">
                             <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600 z-10">
                               <tr>
-                                <th className="py-2.5 px-3">Item Name</th>
-                                <th className="py-2.5 px-3">Size</th>
-                                <th className="py-2.5 px-3 text-right">Indiv</th>
-                                <th className="py-2.5 px-3 text-right">Combo</th>
-                                <th className="py-2.5 px-3 text-right">Total Sales</th>
+                                <th className="py-2.5 px-3">Food Item Name</th>
+                                <th className="py-2.5 px-3 text-right">Sales Qty</th>
                                 <th className="py-2.5 px-3 text-right">Sales Amt (₹)</th>
                               </tr>
                             </thead>
@@ -1891,25 +1752,20 @@ export const CategoryUploadPage: React.FC = () => {
                                       {item.name}
                                     </button>
                                   </td>
-                                  <td className="py-2.5 px-3 text-xs text-slate-500">{item.size || '-'}</td>
-                                  <td className="py-2.5 px-3 text-right text-slate-700">{formatNum(item.individual_sales)}</td>
-                                  <td className="py-2.5 px-3 text-right text-indigo-700">{formatNum(item.combo_sales)}</td>
                                   <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{formatNum(item.sales_qty)}</td>
                                   <td className="py-2.5 px-3 text-right font-semibold text-emerald-800">{formatAmt(getItemAmt(item, 'sales'))}</td>
                                 </tr>
                               ))}
                               {salesItems.length === 0 && (
                                 <tr>
-                                  <td colSpan={6} className="py-8 text-center text-slate-400">No sales items for this outlet.</td>
+                                  <td colSpan={3} className="py-8 text-center text-slate-400">No sales items for this outlet.</td>
                                 </tr>
                               )}
                             </tbody>
                             {salesItems.length > 0 && (
                               <tfoot className="bg-slate-900 text-white text-xs font-bold sticky bottom-0">
                                 <tr>
-                                  <td colSpan={2} className="py-2.5 px-3">Grand Total ({salesItems.length} items)</td>
-                                  <td className="py-2.5 px-3 text-right font-mono">{formatNum(salesItems.reduce((s, r) => s + r.individual_sales, 0))}</td>
-                                  <td className="py-2.5 px-3 text-right font-mono text-indigo-300">{formatNum(salesItems.reduce((s, r) => s + r.combo_sales, 0))}</td>
+                                  <td className="py-2.5 px-3">Grand Total ({salesItems.length} items)</td>
                                   <td className="py-2.5 px-3 text-right font-mono text-emerald-300">{formatNum(salesItems.reduce((s, r) => s + r.sales_qty, 0))}</td>
                                   <td className="py-2.5 px-3 text-right font-mono text-emerald-200">{formatAmt(totalSAmt)}</td>
                                 </tr>
@@ -1933,9 +1789,8 @@ export const CategoryUploadPage: React.FC = () => {
                           <table className="w-full text-left border-collapse text-sm">
                             <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600 z-10">
                               <tr>
-                                <th className="py-2.5 px-3">Item Name</th>
-                                <th className="py-2.5 px-3 text-right">Packs</th>
-                                <th className="py-2.5 px-3 text-right">Units (Total Qty)</th>
+                                <th className="py-2.5 px-3">Food Item Name</th>
+                                <th className="py-2.5 px-3 text-right">Purchase Qty</th>
                                 <th className="py-2.5 px-3 text-right">Purch Amt (₹)</th>
                                 <th className="py-2.5 px-3 text-right">Sales Qty</th>
                                 <th className="py-2.5 px-3 text-right">Diff (P − S)</th>
@@ -1953,13 +1808,7 @@ export const CategoryUploadPage: React.FC = () => {
                                   <tr key={`op-${item.name}-${idx}`} className="hover:bg-amber-50/40">
                                     <td className="py-2.5 px-3 font-semibold text-slate-900">
                                       <span>{item.name}</span>
-                                      {item.size && (
-                                        <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-semibold">
-                                          {item.size}
-                                        </span>
-                                      )}
                                     </td>
-                                    <td className="py-2.5 px-3 text-right text-slate-700">{formatNum(item.purchase_packs)}</td>
                                     <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_units)}</td>
                                     <td className="py-2.5 px-3 text-right font-semibold text-amber-800">{formatAmt(getItemAmt(item, 'purchase'))}</td>
                                     <td className="py-2.5 px-3 text-right font-semibold text-emerald-700">{formatNum(matchedSales)}</td>
@@ -1971,7 +1820,7 @@ export const CategoryUploadPage: React.FC = () => {
                               })}
                               {purchItems.length === 0 && (
                                 <tr>
-                                  <td colSpan={6} className="py-8 text-center text-slate-400">No purchase items for this outlet.</td>
+                                  <td colSpan={5} className="py-8 text-center text-slate-400">No purchase items for this outlet.</td>
                                 </tr>
                               )}
                             </tbody>
@@ -1979,7 +1828,6 @@ export const CategoryUploadPage: React.FC = () => {
                               <tfoot className="bg-slate-900 text-white text-xs font-bold sticky bottom-0">
                                 <tr>
                                   <td className="py-2.5 px-3">Grand Total ({purchItems.length} items)</td>
-                                  <td className="py-2.5 px-3 text-right font-mono">{formatNum(purchItems.reduce((s, r) => s + r.purchase_packs, 0))}</td>
                                   <td className="py-2.5 px-3 text-right font-mono text-amber-300">{formatNum(totalP)}</td>
                                   <td className="py-2.5 px-3 text-right font-mono text-amber-200">{formatAmt(totalPAmt)}</td>
                                   <td className="py-2.5 px-3 text-right font-mono text-emerald-300">{formatNum(totalS)}</td>
@@ -2001,15 +1849,9 @@ export const CategoryUploadPage: React.FC = () => {
                     <thead>
                       <tr className="bg-slate-100 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-700">
                         <th rowSpan={2} className="py-3 px-4 align-bottom bg-slate-50 border-r border-slate-200">
-                          Item Name
+                          Food Item Name
                         </th>
-                        <th rowSpan={2} className="py-3 px-4 align-bottom bg-slate-50 border-r border-slate-200">
-                          Size / Variant
-                        </th>
-                        <th rowSpan={2} className="py-3 px-4 align-bottom bg-slate-50 border-r border-slate-200">
-                          Menu Ref
-                        </th>
-                        <th colSpan={3} className="py-2 px-4 text-center bg-blue-50/70 text-blue-800 border-b border-r border-slate-200">
+                        <th colSpan={2} className="py-2 px-4 text-center bg-blue-50/70 text-blue-800 border-b border-r border-slate-200">
                           Sales
                         </th>
                         <th colSpan={2} className="py-2 px-4 text-center bg-amber-50/70 text-amber-800 border-b border-r border-slate-200">
@@ -2020,41 +1862,27 @@ export const CategoryUploadPage: React.FC = () => {
                         </th>
                       </tr>
                       <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                        <th className="py-2.5 px-4 text-right">Individual</th>
-                        <th className="py-2.5 px-4 text-right">Combo</th>
-                        <th className="py-2.5 px-4 text-right border-r border-slate-200">Total Sales Qty</th>
-                        <th className="py-2.5 px-4 text-right">Packs</th>
-                        <th className="py-2.5 px-4 text-right border-r border-slate-200">Units (Total Qty)</th>
+                        <th className="py-2.5 px-4 text-right">Sales Qty</th>
+                        <th className="py-2.5 px-4 text-right border-r border-slate-200">Sales Amt (₹)</th>
+                        <th className="py-2.5 px-4 text-right">Purchase Qty</th>
+                        <th className="py-2.5 px-4 text-right border-r border-slate-200">Purch Amt (₹)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-sm">
                       {filteredItems.map((item, idx) => (
                         <tr key={`${item.name}-${idx}`} className="hover:bg-slate-50/80 transition-colors">
                           <td className="py-3 px-4 font-semibold text-slate-900">{item.name}</td>
-                          <td className="py-3 px-4 text-slate-600">
-                            {item.size ? (
-                              <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-xs font-semibold">
-                                {item.size}
-                              </span>
-                            ) : (
-                              '-'
-                            )}
-                          </td>
-                          <td className="py-3 px-4 text-xs text-slate-500">{item.menu_ref || '-'}</td>
-                          <td className="py-3 px-4 text-right font-medium text-slate-700">
-                            {formatNum(item.individual_sales)}
-                          </td>
-                          <td className="py-3 px-4 text-right font-medium text-indigo-700">
-                            {formatNum(item.combo_sales)}
-                          </td>
-                          <td className="py-3 px-4 text-right font-bold text-emerald-700 border-r border-slate-100">
+                          <td className="py-3 px-4 text-right font-bold text-emerald-700">
                             {formatNum(item.sales_qty)}
                           </td>
-                          <td className="py-3 px-4 text-right font-medium text-slate-700">
-                            {formatNum(item.purchase_packs)}
+                          <td className="py-3 px-4 text-right font-semibold text-emerald-800 border-r border-slate-100">
+                            {formatAmt(getItemAmt(item, 'sales'))}
                           </td>
-                          <td className="py-3 px-4 text-right font-bold text-amber-700 border-r border-slate-100">
+                          <td className="py-3 px-4 text-right font-bold text-amber-700">
                             {formatNum(item.purchase_units)}
+                          </td>
+                          <td className="py-3 px-4 text-right font-semibold text-amber-800 border-r border-slate-100">
+                            {formatAmt(getItemAmt(item, 'purchase'))}
                           </td>
                           <td className="py-3 px-4 text-right font-bold text-slate-900">
                             {item.rmd_pct.toFixed(2)}%
@@ -2063,39 +1891,35 @@ export const CategoryUploadPage: React.FC = () => {
                       ))}
                       {filteredItems.length === 0 && (
                         <tr>
-                          <td colSpan={9} className="py-8 text-center text-slate-500">
+                          <td colSpan={6} className="py-8 text-center text-slate-500">
                             No items match your current filter.
                           </td>
                         </tr>
                       )}
                     </tbody>
                     {filteredItems.length > 0 && (() => {
-                      const totIndiv = filteredItems.reduce((s, r) => s + r.individual_sales, 0);
-                      const totCombo = filteredItems.reduce((s, r) => s + r.combo_sales, 0);
                       const totSales = filteredItems.reduce((s, r) => s + r.sales_qty, 0);
-                      const totPacks = filteredItems.reduce((s, r) => s + r.purchase_packs, 0);
+                      const totSalesAmt = filteredItems.reduce((s, r) => s + getItemAmt(r, 'sales'), 0);
                       const totUnits = filteredItems.reduce((s, r) => s + r.purchase_units, 0);
+                      const totPurchAmt = filteredItems.reduce((s, r) => s + getItemAmt(r, 'purchase'), 0);
                       const totRmd = totSales > 0 ? (totUnits / totSales) * 100 : 0;
                       return (
                         <tfoot className="bg-slate-100 border-t-2 border-slate-300 text-xs font-bold text-slate-900">
                           <tr>
-                            <td colSpan={3} className="py-3 px-4 border-r border-slate-200">
+                            <td className="py-3 px-4 border-r border-slate-200">
                               Grand Total ({filteredItems.length} items)
                             </td>
-                            <td className="py-3 px-4 text-right text-slate-700">
-                              {formatNum(totIndiv)}
-                            </td>
-                            <td className="py-3 px-4 text-right text-purple-700">
-                              {formatNum(totCombo)}
-                            </td>
-                            <td className="py-3 px-4 text-right text-emerald-800 border-r border-slate-200">
+                            <td className="py-3 px-4 text-right text-emerald-800">
                               {formatNum(totSales)}
                             </td>
-                            <td className="py-3 px-4 text-right text-slate-700">
-                              {formatNum(totPacks)}
+                            <td className="py-3 px-4 text-right text-emerald-900 border-r border-slate-200">
+                              {formatAmt(totSalesAmt)}
                             </td>
-                            <td className="py-3 px-4 text-right text-amber-800 border-r border-slate-200">
+                            <td className="py-3 px-4 text-right text-amber-800">
                               {formatNum(totUnits)}
+                            </td>
+                            <td className="py-3 px-4 text-right text-amber-900 border-r border-slate-200">
+                              {formatAmt(totPurchAmt)}
                             </td>
                             <td className="py-3 px-4 text-right text-slate-900">
                               {totRmd.toFixed(2)}%
