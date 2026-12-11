@@ -1500,7 +1500,7 @@ export const CategoryUploadPage: React.FC = () => {
           {/* Outlet Summary KPIs */}
           {activeOutletData && (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
                 <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
                     <span>Total Sales Qty</span>
@@ -1511,6 +1511,15 @@ export const CategoryUploadPage: React.FC = () => {
                   </div>
                 </div>
 
+                <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 shadow-sm">
+                  <div className="flex items-center justify-between text-xs font-semibold text-emerald-700 uppercase">
+                    <span>Sales Amount (₹)</span>
+                  </div>
+                  <div className="text-2xl font-bold text-emerald-900 mt-2">
+                    {formatAmt(outletAmountMap.get(activeOutletData.outlet)?.salesAmt || 0)}
+                  </div>
+                </div>
+
                 <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
                     <span>Total Purchase Qty</span>
@@ -1518,6 +1527,15 @@ export const CategoryUploadPage: React.FC = () => {
                   </div>
                   <div className="text-2xl font-bold text-orange-700 mt-2">
                     {formatNum(activeOutletData.summary.purchase_units)}
+                  </div>
+                </div>
+
+                <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 shadow-sm">
+                  <div className="flex items-center justify-between text-xs font-semibold text-amber-700 uppercase">
+                    <span>Purchase Amount (₹)</span>
+                  </div>
+                  <div className="text-2xl font-bold text-amber-900 mt-2">
+                    {formatAmt(outletAmountMap.get(activeOutletData.outlet)?.purchAmt || 0)}
                   </div>
                 </div>
 
@@ -1714,6 +1732,8 @@ export const CategoryUploadPage: React.FC = () => {
                             <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600 z-10">
                               <tr>
                                 <th className="py-2.5 px-3">Food Item Name</th>
+                                <th className="py-2.5 px-3 text-right">Sales Qty</th>
+                                <th className="py-2.5 px-3 text-right">Sales Amt (₹)</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
@@ -1737,18 +1757,22 @@ export const CategoryUploadPage: React.FC = () => {
                                       {item.name}
                                     </button>
                                   </td>
+                                  <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{formatNum(item.sales_qty)}</td>
+                                  <td className="py-2.5 px-3 text-right font-semibold text-emerald-800">{formatAmt(getItemAmt(item, 'sales'))}</td>
                                 </tr>
                               ))}
                               {salesItems.length === 0 && (
                                 <tr>
-                                  <td className="py-8 text-center text-slate-400">No sales items for this outlet.</td>
+                                  <td colSpan={3} className="py-8 text-center text-slate-400">No sales items for this outlet.</td>
                                 </tr>
                               )}
                             </tbody>
                             {salesItems.length > 0 && (
                               <tfoot className="bg-slate-900 text-white text-xs font-bold sticky bottom-0">
                                 <tr>
-                                  <td className="py-2.5 px-3">Total ({salesItems.length} items)</td>
+                                  <td className="py-2.5 px-3">Grand Total ({salesItems.length} items)</td>
+                                  <td className="py-2.5 px-3 text-right font-mono text-emerald-300">{formatNum(totalS)}</td>
+                                  <td className="py-2.5 px-3 text-right font-mono text-emerald-200">{formatAmt(totalSAmt)}</td>
                                 </tr>
                               </tfoot>
                             )}
@@ -1771,26 +1795,50 @@ export const CategoryUploadPage: React.FC = () => {
                             <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600 z-10">
                               <tr>
                                 <th className="py-2.5 px-3">Food Item Name</th>
+                                <th className="py-2.5 px-3 text-right">Purchase Qty</th>
+                                <th className="py-2.5 px-3 text-right">Purch Amt (₹)</th>
+                                <th className="py-2.5 px-3 text-right">Sales Qty</th>
+                                <th className="py-2.5 px-3 text-right">Diff (P − S)</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                              {purchItems.map((item, idx) => (
-                                <tr key={`op-${item.name}-${idx}`} className="hover:bg-amber-50/40">
-                                  <td className="py-2.5 px-3 font-semibold text-slate-900">
-                                    <span>{item.name}</span>
-                                  </td>
-                                </tr>
-                              ))}
+                              {purchItems.map((item, idx) => {
+                                const salesSource =
+                                  itemSearch.trim() || selectedItem !== '__ALL_ITEMS__'
+                                    ? salesItems
+                                    : activeOutletData.items;
+                                const matchedSales = getMatchedSalesForPurchaseItem(item, salesSource);
+                                const diff = item.purchase_units - matchedSales;
+                                return (
+                                  <tr key={`op-${item.name}-${idx}`} className="hover:bg-amber-50/40">
+                                    <td className="py-2.5 px-3 font-semibold text-slate-900">
+                                      <span>{item.name}</span>
+                                    </td>
+                                    <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_units)}</td>
+                                    <td className="py-2.5 px-3 text-right font-semibold text-amber-800">{formatAmt(getItemAmt(item, 'purchase'))}</td>
+                                    <td className="py-2.5 px-3 text-right font-semibold text-emerald-700">{formatNum(matchedSales)}</td>
+                                    <td className={`py-2.5 px-3 text-right font-bold ${diff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                                      {diff > 0 ? `+${formatNum(diff)}` : formatNum(diff)}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
                               {purchItems.length === 0 && (
                                 <tr>
-                                  <td className="py-8 text-center text-slate-400">No purchase items for this outlet.</td>
+                                  <td colSpan={5} className="py-8 text-center text-slate-400">No purchase items for this outlet.</td>
                                 </tr>
                               )}
                             </tbody>
                             {purchItems.length > 0 && (
                               <tfoot className="bg-slate-900 text-white text-xs font-bold sticky bottom-0">
                                 <tr>
-                                  <td className="py-2.5 px-3">Total ({purchItems.length} items)</td>
+                                  <td className="py-2.5 px-3">Grand Total ({purchItems.length} items)</td>
+                                  <td className="py-2.5 px-3 text-right font-mono text-amber-300">{formatNum(totalP)}</td>
+                                  <td className="py-2.5 px-3 text-right font-mono text-amber-200">{formatAmt(totalPAmt)}</td>
+                                  <td className="py-2.5 px-3 text-right font-mono text-emerald-300">{formatNum(totalS)}</td>
+                                  <td className={`py-2.5 px-3 text-right font-mono ${diffQty >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
+                                    {diffQty > 0 ? `+${formatNum(diffQty)}` : formatNum(diffQty)}
+                                  </td>
                                 </tr>
                               </tfoot>
                             )}

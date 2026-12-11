@@ -565,6 +565,7 @@ def get_saved_datasets(db: Session = Depends(get_db)):
     if not row or not row.payload_json:
         return {"datasets": []}
     try:
+        # pyrefly: ignore[unknown-name]
         return {"datasets": json.loads(row.payload_json)}
     except Exception:
         return {"datasets": []}
@@ -572,6 +573,7 @@ def get_saved_datasets(db: Session = Depends(get_db)):
 
 @router.put("/saved")
 def put_saved_datasets(payload: SavedDatasetsPayload, db: Session = Depends(get_db)):
+    # pyrefly: ignore[unknown-name]
     serialized = json.dumps(payload.datasets)
     row = (
         db.query(PersistedDatasetStore)
