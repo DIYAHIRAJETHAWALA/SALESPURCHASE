@@ -524,80 +524,107 @@ SEED_CATALOG: List[Dict[str, Any]] = [
         ],
     },
 
-    # 5. PIZZA
+    # 5. PIZZA (exact from Pizza Excel)
     {
         "category": "Pizza",
-        "item": "Margherita Pizza",
+        "item": "Schezwan Pizza",
         "variants": [
             {
                 "variant": "Standard",
-                "aliases": ["pizza margherita", "margherita pizza"],
-                "sale_price": 50.0,
-                "ingredients": [
-                    ("PIZZA BASE", 1, "Piece"),
-                    ("PIZZA PUREE", 30, "Gram"),
-                    ("MOZZARELLA CHEESE", 40, "Gram"),
-                    ("PIZZA MASALA", 2, "Gram"),
-                ],
-            }
-        ],
-    },
-    {
-        "category": "Pizza",
-        "item": "Veg Pizza",
-        "variants": [
-            {
-                "variant": "Standard",
-                "aliases": ["veg pizza"],
-                "sale_price": 50.0,
-                "ingredients": [
-                    ("PIZZA BASE", 1, "Piece"),
-                    ("PIZZA PUREE", 30, "Gram"),
-                    ("MOZZARELLA CHEESE", 40, "Gram"),
-                    ("CHOP ONION", 15, "Gram"),
-                    ("CHOP CAPSICUM", 15, "Gram"),
-                    ("PIZZA MASALA", 2, "Gram"),
-                ],
-            }
-        ],
-    },
-    {
-        "category": "Pizza",
-        "item": "Cheesy Pizza",
-        "variants": [
-            {
-                "variant": "Standard",
-                "aliases": ["cheesy pizza", "double cheese pizza"],
+                "aliases": ["schezwan pizza", "schezwan chutney pizza"],
                 "sale_price": 80.0,
                 "ingredients": [
                     ("PIZZA BASE", 1, "Piece"),
-                    ("PIZZA PUREE", 30, "Gram"),
-                    ("MOZZARELLA CHEESE", 60, "Gram"),
-                    ("PIZZA MASALA", 2, "Gram"),
+                    ("SCHEZWAN CHUTNEY", 20, "Gram"),
+                    ("CHOP ONION", 10, "Gram"),
+                    ("CHOP CAPSICUM", 10, "Gram"),
+                    ("MOZZARELLA CHEESE", 25, "Gram"),
+                    ("CHEESY SPREAD", 25, "Gram"),
                 ],
             }
         ],
     },
     {
         "category": "Pizza",
-        "item": "Tandoori Pizza",
+        "item": "Green Inferno Pizza",
         "variants": [
             {
                 "variant": "Standard",
-                "aliases": ["tandoori pizza", "tandoori paneer pizza"],
+                "aliases": ["green inferno pizza", "green pizza"],
+                "sale_price": 80.0,
+                "ingredients": [
+                    ("PIZZA BASE", 1, "Piece"),
+                    ("GREEN CHUTNEY", 20, "Gram"),
+                    ("CHEESY SPREAD", 15, "Gram"),
+                    ("CHOP ONION", 10, "Gram"),
+                    ("CHOP CAPSICUM", 10, "Gram"),
+                    ("MOZZARELLA CHEESE", 25, "Gram"),
+                ],
+            }
+        ],
+    },
+    {
+        "category": "Pizza",
+        "item": "Tandoori Paneer Pizza",
+        "variants": [
+            {
+                "variant": "Standard",
+                "aliases": ["tandoori paneer pizza", "tandoori pizza"],
                 "sale_price": 100.0,
                 "ingredients": [
                     ("PIZZA BASE", 1, "Piece"),
-                    ("PIZZA PUREE", 30, "Gram"),
-                    ("TANDOORI MAYO", 20, "Gram"),
-                    ("MOZZARELLA CHEESE", 40, "Gram"),
-                    ("TANDOORI PANEER SEASONING", 3, "Gram"),
+                    ("TANDOORI MAYO", 10, "Gram"),
+                    ("CHEESY SPREAD", 15, "Gram"),
+                    ("MOZZARELLA CHEESE", 25, "Gram"),
+                    ("TANDOORI MASALA", 3, "Gram"),
+                    ("TANDOORI PANEER", 50, "Gram"),
+                    ("PIZZA MASALA", 3, "Gram"),
+                ],
+            }
+        ],
+    },
+    {
+        "category": "Pizza",
+        "item": "Veg Cheesy Pizza",
+        "variants": [
+            {
+                "variant": "Standard",
+                "aliases": ["veg cheesy pizza", "veg pizza", "cheesy pizza", "pizza margherita", "margherita pizza"],
+                "sale_price": 50.0,
+                "ingredients": [
+                    ("PIZZA BASE", 1, "Piece"),
+                    ("PIZZA PUREE", 20, "Gram"),
+                    ("MOZZARELLA CHEESE", 25, "Gram"),
+                    ("CHEESY SPREAD", 15, "Gram"),
+                    ("CHOP ONION", 10, "Gram"),
+                    ("SHIMLA", 8, "Gram"),
+                    ("PIZZA MASALA", 3, "Gram"),
+                ],
+            }
+        ],
+    },
+    {
+        "category": "Pizza",
+        "item": "Corn Capsicum Pizza",
+        "variants": [
+            {
+                "variant": "Standard",
+                "aliases": ["corn capsicum pizza", "corn pizza"],
+                "sale_price": 100.0,
+                "ingredients": [
+                    ("PIZZA BASE", 1, "Piece"),
+                    ("PIZZA PUREE", 20, "Gram"),
+                    ("CHEESY SPREAD", 15, "Gram"),
+                    ("MOZZARELLA CHEESE", 25, "Gram"),
+                    ("SWEET CORN", 15, "Gram"),
+                    ("SHIMLA", 10, "Gram"),
+                    ("PIZZA MASALA", 3, "Gram"),
                 ],
             }
         ],
     },
 
-    # 6. SANDWICHES
+    # 6. SANDWICHES (exact from Sandwich Excel)
     {
         "category": "Sandwiches",
         "item": "Mayo Sandwich",
@@ -608,40 +635,55 @@ SEED_CATALOG: List[Dict[str, Any]] = [
                 "sale_price": 45.0,
                 "ingredients": [
                     ("SANDWICH BREAD", 2, "Piece"),
-                    ("WHITE MAYO", 20, "Gram"),
-                    ("CHOP ONION", 10, "Gram"),
+                    ("BUTTER", 20, "Gram"),
+                    ("GREEN CHUTNEY", 20, "Gram"),
+                    ("STUFFING", 70, "Gram"),
+                    ("CHAAT MASALA", 1, "Gram"),
+                    ("CABBAGE", 50, "Gram"),
+                    ("CARROT", 20, "Gram"),
+                    ("WHITE MAYO", 70, "Gram"),
                 ],
             }
         ],
     },
     {
         "category": "Sandwiches",
-        "item": "Cheese Mayo Sandwich",
+        "item": "Cheesy Mayo Sandwich",
         "variants": [
             {
                 "variant": "Standard",
-                "aliases": ["cheese mayo sandwich"],
+                "aliases": ["cheesy mayo sandwich", "cheese mayo sandwich"],
                 "sale_price": 65.0,
                 "ingredients": [
                     ("SANDWICH BREAD", 2, "Piece"),
-                    ("CHEESE MAYO", 20, "Gram"),
-                    ("MOZZARELLA CHEESE", 20, "Gram"),
-                    ("CHOP ONION", 10, "Gram"),
+                    ("BUTTER", 20, "Gram"),
+                    ("GREEN CHUTNEY", 20, "Gram"),
+                    ("STUFFING", 70, "Gram"),
+                    ("CHAAT MASALA", 1, "Gram"),
+                    ("CABBAGE", 50, "Gram"),
+                    ("CARROT", 20, "Gram"),
+                    ("WHITE MAYO", 70, "Gram"),
                 ],
             }
         ],
     },
     {
         "category": "Sandwiches",
-        "item": "Bread Butter Chutney Sandwich",
+        "item": "Flavoured Mayo Sandwich",
         "variants": [
             {
                 "variant": "Standard",
-                "aliases": ["bread butter chutney sandwich"],
-                "sale_price": 35.0,
+                "aliases": ["flavoured mayo sandwich", "tandoori mayo sandwich", "peri peri mayo sandwich"],
+                "sale_price": 75.0,
                 "ingredients": [
                     ("SANDWICH BREAD", 2, "Piece"),
-                    ("GREEN CHUTNEY", 15, "Gram"),
+                    ("BUTTER", 20, "Gram"),
+                    ("GREEN CHUTNEY", 20, "Gram"),
+                    ("STUFFING", 70, "Gram"),
+                    ("CHAAT MASALA", 1, "Gram"),
+                    ("CABBAGE", 50, "Gram"),
+                    ("CARROT", 20, "Gram"),
+                    ("PERI PERI MAYO", 70, "Gram"),
                 ],
             }
         ],
@@ -656,6 +698,24 @@ SEED_CATALOG: List[Dict[str, Any]] = [
                 "sale_price": 30.0,
                 "ingredients": [
                     ("SANDWICH BREAD", 2, "Piece"),
+                    ("BUTTER", 20, "Gram"),
+                ],
+            }
+        ],
+    },
+    {
+        "category": "Sandwiches",
+        "item": "Bread Butter Chutney Sandwich",
+        "variants": [
+            {
+                "variant": "Standard",
+                "aliases": ["bread butter chutney sandwich"],
+                "sale_price": 35.0,
+                "ingredients": [
+                    ("SANDWICH BREAD", 2, "Piece"),
+                    ("BUTTER", 20, "Gram"),
+                    ("GREEN CHUTNEY", 20, "Gram"),
+                    ("CHAAT MASALA", 1, "Gram"),
                 ],
             }
         ],
@@ -678,9 +738,6 @@ def _get_or_create_raw_material(db: Session, name: str, default_unit: str) -> Rm
 
 
 def ensure_seeded_catalog(db: Session) -> None:
-    if db.query(RmCategory).count() > 0:
-        return
-
     for entry in SEED_CATALOG:
         cat_name = entry["category"]
         cat = db.query(RmCategory).filter(RmCategory.name == cat_name).first()
@@ -690,21 +747,37 @@ def ensure_seeded_catalog(db: Session) -> None:
             db.flush()
 
         item_name = entry["item"]
-        food_item = RmFoodItem(category_id=cat.id, name=item_name)
-        db.add(food_item)
-        db.flush()
-
-        for v in entry.get("variants", []):
-            variant = RmItemVariant(
-                food_item_id=food_item.id,
-                variant_name=v["variant"],
-                csv_aliases_json=json.dumps(v.get("aliases", [])),
-                sale_price=v.get("sale_price"),
-            )
-            db.add(variant)
+        food_item = (
+            db.query(RmFoodItem)
+            .filter(RmFoodItem.category_id == cat.id, RmFoodItem.name == item_name)
+            .first()
+        )
+        if not food_item:
+            food_item = RmFoodItem(category_id=cat.id, name=item_name)
+            db.add(food_item)
             db.flush()
 
-            if v.get("ingredients"):
+        for v in entry.get("variants", []):
+            variant = (
+                db.query(RmItemVariant)
+                .filter(
+                    RmItemVariant.food_item_id == food_item.id,
+                    RmItemVariant.variant_name == v["variant"],
+                )
+                .first()
+            )
+            if not variant:
+                variant = RmItemVariant(
+                    food_item_id=food_item.id,
+                    variant_name=v["variant"],
+                    csv_aliases_json=json.dumps(v.get("aliases", [])),
+                    sale_price=v.get("sale_price"),
+                )
+                db.add(variant)
+                db.flush()
+
+            has_recipe = db.query(RmRecipe).filter(RmRecipe.variant_id == variant.id).first()
+            if not has_recipe and v.get("ingredients"):
                 recipe = RmRecipe(variant_id=variant.id, version=1, is_active=True, notes="Seeded from Excel")
                 db.add(recipe)
                 db.flush()
@@ -904,3 +977,153 @@ def ensure_default_csv_imported(db: Session) -> None:
     if db.query(RmSale).count() == 0 and os.path.exists(DEFAULT_SALES_CSV):
         with open(DEFAULT_SALES_CSV, "rb") as f:
             import_location_wise_sales_csv(db, f.read(), os.path.basename(DEFAULT_SALES_CSV))
+
+
+def import_sales_excel_or_csv(
+    db: Session,
+    content: bytes,
+    filename: str,
+    start_date_override: Optional[str] = None,
+    end_date_override: Optional[str] = None,
+) -> Dict[str, Any]:
+    low_fn = (filename or "").lower()
+    if low_fn.endswith(".csv"):
+        return import_location_wise_sales_csv(db, content, filename)
+
+    ensure_seeded_catalog(db)
+    from backend.parsers import parse_excel_file
+
+    parsed = parse_excel_file(content, filename, report_type="sales")
+    s_date = start_date_override or datetime.utcnow().strftime("%Y-%m-%d")
+    e_date = end_date_override or s_date
+
+    matcher = OutletMatcher(db)
+    db.query(RmSale).filter(RmSale.source_file == filename, RmSale.sale_date == s_date).delete()
+
+    inserted = 0
+    mapped_outlets = set()
+    for rec in parsed.records:
+        raw_out = (rec.raw_outlet_name or "").strip()
+        raw_item = (rec.raw_item_name or "").strip()
+        if not raw_out or not raw_item:
+            continue
+        res = matcher.match_outlet(raw_out)
+        outlet = db.query(Outlet).filter(Outlet.id == res["matched_outlet_id"]).first() if res.get("matched_outlet_id") else None
+        if not outlet:
+            outlet = Outlet(official_name=raw_out, normalized_name=normalize_text(raw_out), is_active=True)
+            db.add(outlet)
+            db.flush()
+            matcher.reload_cache()
+        mapped_outlets.add(outlet.id)
+        variant = _match_or_create_variant(db, raw_item)
+        qty = float(rec.quantity or 0.0)
+        amt = float(rec.amount or 0.0) or (float(rec.unit_price or 0.0) * qty)
+        if qty == 0.0 and amt == 0.0:
+            continue
+        db.add(
+            RmSale(
+                outlet_id=outlet.id,
+                variant_id=variant.id,
+                raw_item_name=raw_item,
+                sale_date=s_date,
+                end_date=e_date,
+                quantity=qty,
+                amount=amt,
+                source_file=filename,
+            )
+        )
+        inserted += 1
+    db.commit()
+    return {
+        "filename": filename,
+        "start_date": s_date,
+        "end_date": e_date,
+        "outlets_mapped": len(mapped_outlets),
+        "records_imported": inserted,
+    }
+
+
+def import_purchase_excel_or_csv(
+    db: Session,
+    content: bytes,
+    filename: str,
+    purchase_date_override: Optional[str] = None,
+) -> Dict[str, Any]:
+    ensure_seeded_catalog(db)
+    from backend.parsers import parse_excel_file
+    from backend.analysis.item_combo_service import PACK_CONVERSIONS
+
+    parsed = parse_excel_file(content, filename, report_type="purchase")
+    p_date = purchase_date_override or datetime.utcnow().strftime("%Y-%m-%d")
+
+    matcher = OutletMatcher(db)
+    inserted = 0
+    mapped_outlets = set()
+    for rec in parsed.records:
+        raw_out = (rec.raw_outlet_name or "").strip()
+        raw_item = (rec.raw_item_name or "").strip()
+        if not raw_out or not raw_item:
+            continue
+        qty = float(rec.quantity or 0.0)
+        if qty <= 0:
+            continue
+
+        res = matcher.match_outlet(raw_out)
+        outlet = db.query(Outlet).filter(Outlet.id == res["matched_outlet_id"]).first() if res.get("matched_outlet_id") else None
+        if not outlet:
+            outlet = Outlet(official_name=raw_out, normalized_name=normalize_text(raw_out), is_active=True)
+            db.add(outlet)
+            db.flush()
+            matcher.reload_cache()
+        mapped_outlets.add(outlet.id)
+
+        norm_item = raw_item.upper()
+        mult = 1.0
+        unit_name = "Piece"
+        for k, v in PACK_CONVERSIONS.items():
+            if k.upper() == norm_item:
+                mult = float(v.get("unit_multiplier", 1.0) or 1.0)
+                u_raw = str(v.get("unit_name", "Piece")).lower()
+                if "kg" in u_raw:
+                    unit_name = "KG"
+                elif "litre" in u_raw or "ml" in u_raw:
+                    unit_name = "Litre"
+                else:
+                    unit_name = "Piece"
+                break
+
+        converted_qty = qty * mult
+        amt = float(rec.amount or 0.0) or (float(rec.unit_price or 0.0) * qty)
+        rm = _get_or_create_raw_material(db, norm_item, unit_name)
+        db.add(
+            RmPurchase(
+                outlet_id=outlet.id,
+                raw_material_id=rm.id,
+                purchase_date=p_date,
+                quantity=converted_qty,
+                unit=unit_name,
+                total_amount=amt if amt > 0 else None,
+                notes=f"Imported from {filename}",
+            )
+        )
+        b_qty, b_unit = convert_to_base(converted_qty, unit_name)
+        db.add(
+            RmStockTransaction(
+                outlet_id=outlet.id,
+                raw_material_id=rm.id,
+                tx_type="purchase",
+                quantity_base=b_qty,
+                base_unit=b_unit,
+                tx_date=p_date,
+                ref_note=f"Imported from {filename}",
+            )
+        )
+        inserted += 1
+
+    db.commit()
+    return {
+        "filename": filename,
+        "purchase_date": p_date,
+        "outlets_mapped": len(mapped_outlets),
+        "records_imported": inserted,
+    }

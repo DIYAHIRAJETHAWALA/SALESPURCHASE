@@ -31,6 +31,8 @@ from backend.services.outlet_mgmt_service import (
     ensure_seeded_catalog,
     format_base_qty,
     import_location_wise_sales_csv,
+    import_purchase_excel_or_csv,
+    import_sales_excel_or_csv,
     normalize_unit,
 )
 
@@ -123,11 +125,32 @@ def get_bootstrap(db: Session = Depends(get_db)):
 
 
 @router.post("/import-sales-csv")
-async def upload_sales_csv(file: UploadFile = File(...), db: Session = Depends(get_db)):
+async def upload_sales_csv(
+    file: UploadFile = File(...),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
     content = await file.read()
     try:
-        res = import_location_wise_sales_csv(db, content, file.filename or "sales_report.csv")
-        return res
+        return import_sales_excel_or_csv(
+            db, content, file.filename or "sales_report.xlsx", start_date, end_date
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/import-purchase-excel")
+async def upload_purchase_excel(
+    file: UploadFile = File(...),
+    purchase_date: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    content = await file.read()
+    try:
+        return import_purchase_excel_or_csv(
+            db, content, file.filename or "purchase_report.xlsx", purchase_date
+        )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 

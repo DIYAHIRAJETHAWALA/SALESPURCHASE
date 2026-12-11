@@ -337,15 +337,36 @@ export const OutletManagementPage: React.FC = () => {
     if (!file) return;
     const fd = new FormData();
     fd.append('file', file);
-    setCsvMsg('Importing CSV...');
-    const res = await fetch('/api/outlet-mgmt/import-sales-csv', { method: 'POST', body: fd });
+    setCsvMsg('Importing Sales Excel/CSV...');
+    const qs = startDate ? `?start_date=${startDate}&end_date=${endDate || startDate}` : '';
+    const res = await fetch(`/api/outlet-mgmt/import-sales-csv${qs}`, { method: 'POST', body: fd });
     const json = await res.json();
     if (res.ok) {
-      setCsvMsg(`Imported ${json.records_imported} sales rows across ${json.outlets_mapped} outlets (${json.start_date} to ${json.end_date}).`);
+      setCsvMsg(`Saved permanently: ${json.records_imported} sales rows across ${json.outlets_mapped} outlets (${json.start_date} to ${json.end_date}).`);
       await fetchBootstrap();
       await fetchDashboard();
     } else {
-      setCsvMsg(json.detail || 'CSV import failed');
+      setCsvMsg(json.detail || 'Sales import failed');
+    }
+    e.target.value = '';
+  };
+
+  const handlePurchaseExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append('file', file);
+    setCsvMsg('Importing Purchase Excel/CSV...');
+    const qs = startDate ? `?purchase_date=${startDate}` : '';
+    const res = await fetch(`/api/outlet-mgmt/import-purchase-excel${qs}`, { method: 'POST', body: fd });
+    const json = await res.json();
+    if (res.ok) {
+      setCsvMsg(`Saved permanently: ${json.records_imported} purchase rows across ${json.outlets_mapped} outlets (${json.purchase_date}).`);
+      await fetchBootstrap();
+      await fetchDashboard();
+      await fetchPurchasesAndWastage();
+    } else {
+      setCsvMsg(json.detail || 'Purchase import failed');
     }
     e.target.value = '';
   };
@@ -382,11 +403,18 @@ export const OutletManagementPage: React.FC = () => {
           </p>
         </div>
 
-        <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer shadow-xs shrink-0">
-          <Upload className="w-4 h-4" />
-          <span>Import Sales CSV</span>
-          <input type="file" accept=".csv" onChange={handleCsvUpload} className="hidden" />
-        </label>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer shadow-xs">
+            <Upload className="w-4 h-4" />
+            <span>Upload Sales Excel / CSV</span>
+            <input type="file" accept=".xlsx,.xlsm,.xls,.csv" onChange={handleCsvUpload} className="hidden" />
+          </label>
+          <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer shadow-xs">
+            <Upload className="w-4 h-4" />
+            <span>Upload Purchase Excel / CSV</span>
+            <input type="file" accept=".xlsx,.xlsm,.xls,.csv" onChange={handlePurchaseExcelUpload} className="hidden" />
+          </label>
+        </div>
       </div>
 
       {csvMsg && (
@@ -572,6 +600,65 @@ export const OutletManagementPage: React.FC = () => {
       {/* TAB 1: Overview (Variant Sales + Ingredient Consumption vs Purchase vs Stock) */}
       {activeTab === 'overview' && dash && (
         <div className="space-y-4">
+          {!outletId && dash.outlet_comparison.length > 0 && (
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+              <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <h2 className="text-sm font-bold text-slate-800">
+                  All Outlets Summary ({dash.outlet_comparison.length} outlets — click an outlet to filter)
+                </h2>
+              </div>
+              <div className="overflow-x-auto max-h-[300px]">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="sticky top-0 bg-slate-100 border-b text-[11px] font-bold uppercase text-slate-600">
+                    <tr>
+                      <th className="py-2 px-4">Location / Outlet</th>
+                      <th className="py-2 px-4 text-right">Total Qty Sold</th>
+                      <th className="py-2 px-4 text-right">Sales Amount (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {dash.outlet_comparison.map((o) => (
+                      <tr
+                        key={o.outlet_id}
+                        onClick={() => {
+                          setOutletId(String(o.outlet_id));
+                          setPOutletId(String(o.outlet_id));
+                        }}
+                        className="hover:bg-blue-50/50 cursor-pointer"
+                      >
+                        <td className="py-2 px-4 font-bold text-blue-700 hover:underline">{o.outlet_name}</td>
+                        <td className="py-2 px-4 text-right font-bold">{o.qty_sold.toLocaleString()}</td>
+                        <td className="py-2 px-4 text-right font-bold text-emerald-700">{fmtCurr(o.sales_amount)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {(foodItemId || variantId) && dash.variant_recipes.some((vr) => vr.has_recipe) && (
+            <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 space-y-2">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-indigo-800">
+                Selected Item Recipe &amp; Per-Unit Making
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {dash.variant_recipes.filter((vr) => vr.has_recipe).map((vr) => (
+                  <div key={vr.variant_id} className="bg-white border border-indigo-100 rounded-xl p-3">
+                    <div className="font-bold text-xs text-slate-900 mb-1.5">{vr.label}</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {vr.ingredients.map((ing) => (
+                        <span key={ing.raw_material_id} className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 text-[11px] font-semibold">
+                          {ing.raw_material_name}: {ing.qty_per_unit} {ing.unit}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
             <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-sm font-bold text-slate-800">
