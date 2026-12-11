@@ -9,6 +9,8 @@ import { normalizeOutletStr, resolveCanonicalOutlet, isTotalRowLabel } from '../
 import { isCoreFoodItem, CORE_FOOD_CATEGORIES, FoodCategory, getFoodCategory } from '../utils/coreFoodFilter';
 import { fuzzyMatch } from '../utils/fuzzySearch';
 import { FriesReconciliationSection } from '../components/FriesReconciliationSection';
+import { RecipeModal } from '../components/RecipeModal';
+import { DEFAULT_RECIPE_BOM, findMatchingRecipe, RecipeBomItem } from '../utils/recipeBom';
 import {
   UploadCloud,
   Store,
@@ -89,6 +91,12 @@ export const CategoryUploadPage: React.FC = () => {
   const [selectedFoodCategory, setSelectedFoodCategory] = useState<'__ALL__' | FoodCategory>('__ALL__');
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [modalRecipe, setModalRecipe] = useState<{
+    recipe: RecipeBomItem | null;
+    clickedItemName: string;
+    qtySold: number;
+    outletName?: string;
+  } | null>(null);
 
   React.useEffect(() => {
     if (datasets.length > 0 && !selectedOutlet) {
@@ -438,14 +446,14 @@ export const CategoryUploadPage: React.FC = () => {
     const selectedCat =
       selectedItem !== '__ALL_ITEMS__' ? getFoodCategory(selectedItem) : 'Other';
     const searchCat = q ? getFoodCategory(q) : 'Other';
-    const isBeverageCat = (c: string) => c === 'Cold Coffee' || c === 'Cold Chocolate';
     const rows: Array<{ outlet: string; item: ItemRow }> = [];
     for (const o of activeData.outlets) {
       for (const it of o.items) {
         const isPurchItem = it.purchase_packs > 0 || it.purchase_units > 0;
         const itemCat = getFoodCategory(it.name);
         if (selectedItem !== '__ALL_ITEMS__' && it.name !== selectedItem) {
-          if (!(isPurchItem && isBeverageCat(selectedCat) && itemCat === selectedCat)) {
+          // Keep purchase items from the same food category so Sales & Purchase show side-by-side
+          if (!(isPurchItem && selectedCat !== 'Other' && itemCat === selectedCat)) {
             continue;
           }
         }
@@ -453,7 +461,12 @@ export const CategoryUploadPage: React.FC = () => {
         if (itemTypeFilter === 'purchase' && !isPurchItem) continue;
         if (hideZeroSales && it.sales_qty === 0 && !isPurchItem) continue;
         if (q && !fuzzyMatch(q, o.outlet, it.name, it.size, it.menu_ref)) {
-          if (!(isPurchItem && isBeverageCat(searchCat) && itemCat === searchCat)) {
+          // If searching for a specific sales variant like "Chocolate 29", also show Purchase items of the same Food Category
+          if (!(isPurchItem && searchCat !== 'Other' && itemCat === searchCat)) {
+            continue;
+          }
+          // Skip Jain-specific raw materials unless user searched for "jain"
+          if (it.name.toLowerCase().includes('jain') && !q.toLowerCase().includes('jain')) {
             continue;
           }
         }
@@ -476,12 +489,11 @@ export const CategoryUploadPage: React.FC = () => {
         ? getFoodCategory(selectedItem)
         : 'Other';
     const searchCat = q ? getFoodCategory(q) : 'Other';
-    const isBeverageCat = (c: string) => c === 'Cold Coffee' || c === 'Cold Chocolate';
     const list = activeOutletData.items.filter((item) => {
       const isPurchItem = item.purchase_packs > 0 || item.purchase_units > 0;
       const itemCat = getFoodCategory(item.name);
       if (selectedItem !== '__ALL_ITEMS__' && selectedItem !== '__SUMMARY__' && item.name !== selectedItem) {
-        if (!(isPurchItem && isBeverageCat(selectedCat) && itemCat === selectedCat)) {
+        if (!(isPurchItem && selectedCat !== 'Other' && itemCat === selectedCat)) {
           return false;
         }
       }
@@ -490,7 +502,12 @@ export const CategoryUploadPage: React.FC = () => {
       if (hideZeroSales && item.sales_qty === 0 && !isPurchItem) return false;
       if (!q) return true;
       if (fuzzyMatch(q, item.name, item.size, item.menu_ref)) return true;
-      if (isPurchItem && isBeverageCat(searchCat) && itemCat === searchCat) return true;
+      if (isPurchItem && searchCat !== 'Other' && itemCat === searchCat) {
+        if (item.name.toLowerCase().includes('jain') && !q.toLowerCase().includes('jain')) {
+          return false;
+        }
+        return true;
+      }
       return false;
     });
     return [...list].sort((a, b) => {
@@ -1110,7 +1127,24 @@ export const CategoryUploadPage: React.FC = () => {
                                 >
                                   {outlet}
                                 </td>
-                                <td className="py-2.5 px-3 font-medium text-slate-900">{item.name}</td>
+                                <td className="py-2.5 px-3 font-medium text-slate-900">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const rec = findMatchingRecipe(item.name, DEFAULT_RECIPE_BOM);
+                                      setModalRecipe({
+                                        recipe: rec,
+                                        clickedItemName: item.name,
+                                        qtySold: item.sales_qty,
+                                        outletName: outlet,
+                                      });
+                                    }}
+                                    className="text-left hover:text-blue-700 hover:underline font-medium"
+                                    title="Click to view recipe & cost breakdown"
+                                  >
+                                    {item.name}
+                                  </button>
+                                </td>
                                 <td className="py-2.5 px-3 text-xs text-slate-500">{item.size || '-'}</td>
                                 <td className="py-2.5 px-3 text-right text-slate-700">{formatNum(item.individual_sales)}</td>
                                 <td className="py-2.5 px-3 text-right text-indigo-700">{formatNum(item.combo_sales)}</td>
@@ -1161,8 +1195,11 @@ export const CategoryUploadPage: React.FC = () => {
                           </thead>
                           <tbody className="divide-y divide-slate-100">
                             {purchRows.map(({ outlet, item }, idx) => {
-                              const filteredOutletSales = salesRows.filter((r) => r.outlet === outlet).map((r) => r.item);
-                              const matchedSales = getMatchedSalesForPurchaseItem(item, filteredOutletSales);
+                              const outletSalesForMatch =
+                                itemSearch.trim() || selectedItem !== '__ALL_ITEMS__'
+                                  ? salesRows.filter((r) => r.outlet === outlet).map((r) => r.item)
+                                  : activeData.outlets.find((o) => o.outlet === outlet)?.items || [];
+                              const matchedSales = getMatchedSalesForPurchaseItem(item, outletSalesForMatch);
                               const diff = item.purchase_units - matchedSales;
                               return (
                                 <tr key={`p-${outlet}-${item.name}-${idx}`} className="hover:bg-amber-50/40">
@@ -1653,6 +1690,42 @@ export const CategoryUploadPage: React.FC = () => {
                           </span>
                         </div>
                       </div>
+                      {(() => {
+                        if (salesItems.length === 0 || (!itemSearch.trim() && selectedItem === '__ALL_ITEMS__')) return null;
+                        const primary = salesItems[0];
+                        const rec = findMatchingRecipe(primary.name, DEFAULT_RECIPE_BOM);
+                        if (!rec) return null;
+                        const qty = salesItems.length === 1 ? primary.sales_qty : totalS;
+                        return (
+                          <div className="bg-indigo-50/80 border border-indigo-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex flex-wrap items-center gap-2 text-xs">
+                              <span className="px-2 py-0.5 rounded bg-indigo-600 text-white font-bold uppercase text-[10px]">
+                                Recipe: {rec.name}
+                              </span>
+                              <span className="text-slate-700 font-medium">
+                                {rec.ingredients.map((ing) => ing.name).join(' • ')}
+                              </span>
+                              <span className="text-indigo-800 font-bold">
+                                (Making ₹{(rec.making_cost * qty).toLocaleString(undefined, { maximumFractionDigits: 0 })} • Sale ₹{(rec.sale_price * qty).toLocaleString(undefined, { maximumFractionDigits: 0 })})
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setModalRecipe({
+                                  recipe: rec,
+                                  clickedItemName: primary.name,
+                                  qtySold: qty,
+                                  outletName: activeOutletData.outlet,
+                                })
+                              }
+                              className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0"
+                            >
+                              View Full Recipe
+                            </button>
+                          </div>
+                        );
+                      })()}
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       {/* Left: Sales Items */}
                       <div className="bg-white border border-blue-200 rounded-xl overflow-hidden shadow-sm">
@@ -1678,7 +1751,24 @@ export const CategoryUploadPage: React.FC = () => {
                             <tbody className="divide-y divide-slate-100">
                               {salesItems.map((item, idx) => (
                                 <tr key={`os-${item.name}-${idx}`} className="hover:bg-blue-50/40">
-                                  <td className="py-2.5 px-3 font-semibold text-slate-900">{item.name}</td>
+                                  <td className="py-2.5 px-3 font-semibold text-slate-900">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const rec = findMatchingRecipe(item.name, DEFAULT_RECIPE_BOM);
+                                        setModalRecipe({
+                                          recipe: rec,
+                                          clickedItemName: item.name,
+                                          qtySold: item.sales_qty,
+                                          outletName: activeOutletData.outlet,
+                                        });
+                                      }}
+                                      className="text-left hover:text-blue-700 hover:underline font-semibold"
+                                      title="Click to view recipe & cost breakdown"
+                                    >
+                                      {item.name}
+                                    </button>
+                                  </td>
                                   <td className="py-2.5 px-3 text-xs text-slate-500">{item.size || '-'}</td>
                                   <td className="py-2.5 px-3 text-right text-slate-700">{formatNum(item.individual_sales)}</td>
                                   <td className="py-2.5 px-3 text-right text-indigo-700">{formatNum(item.combo_sales)}</td>
@@ -1728,7 +1818,11 @@ export const CategoryUploadPage: React.FC = () => {
                             </thead>
                             <tbody className="divide-y divide-slate-100">
                               {purchItems.map((item, idx) => {
-                                const matchedSales = getMatchedSalesForPurchaseItem(item, salesItems);
+                                const salesSource =
+                                  itemSearch.trim() || selectedItem !== '__ALL_ITEMS__'
+                                    ? salesItems
+                                    : activeOutletData.items;
+                                const matchedSales = getMatchedSalesForPurchaseItem(item, salesSource);
                                 const diff = item.purchase_units - matchedSales;
                                 return (
                                   <tr key={`op-${item.name}-${idx}`} className="hover:bg-amber-50/40">
@@ -1890,6 +1984,24 @@ export const CategoryUploadPage: React.FC = () => {
             </>
           )}
         </>
+      )}
+
+      {modalRecipe && (
+        <RecipeModal
+          recipe={modalRecipe.recipe}
+          clickedItemName={modalRecipe.clickedItemName}
+          outlets={modalRecipe.outletName ? [modalRecipe.outletName] : []}
+          qtySold={modalRecipe.qtySold}
+          totalMaking={modalRecipe.recipe ? modalRecipe.recipe.making_cost * modalRecipe.qtySold : undefined}
+          totalSale={modalRecipe.recipe ? modalRecipe.recipe.sale_price * modalRecipe.qtySold : undefined}
+          totalProfit={
+            modalRecipe.recipe
+              ? (modalRecipe.recipe.sale_price - modalRecipe.recipe.making_cost) * modalRecipe.qtySold
+              : undefined
+          }
+          marginPct={modalRecipe.recipe?.margin_pct}
+          onClose={() => setModalRecipe(null)}
+        />
       )}
     </div>
   );
