@@ -243,6 +243,186 @@ def _extract_generic_sheets(contents: bytes, filename: str) -> List[Dict[str, An
     return sheets_out
 
 
+def _parse_recipe_column_workbook(
+    contents: bytes,
+    filename: str,
+    ensure_outlet: Any,
+    outlets_map: Dict[str, Dict[str, Any]],
+    outlet_order: List[str],
+) -> Optional[str]:
+    """Parse category sheets that have a `RECIPE` column (Col B) and extract ONLY raw materials from `RECIPE` as items."""
+    wb = ParserManager._load_excel_workbook(contents, filename)
+    matched_any = False
+    detected_category = ""
+
+    def _clean(val: Any) -> str:
+        if val is None:
+            return ""
+        return re.sub(r"\s+", " ", str(val).strip())
+
+    def _is_skip_outlet(name: str) -> bool:
+        low = name.strip().lower()
+        if not low:
+            return True
+        if low in ("warehouse", "total", "grand total", "direct", "no_mf", "no mf"):
+            return True
+        if low.startswith("total") or low.startswith("grand total"):
+            return True
+        return is_excluded_name(name)
+
+    for ws in wb.worksheets:
+        max_r = ws.max_row or 0
+        if max_r < 2:
+            continue
+
+        # Locate header row containing RECIPE in Column B (col 2)
+        hdr_row = None
+        for r in range(1, min(10, max_r + 1)):
+            b_val = _clean(ws.cell(r, 2).value).upper()
+            if b_val == "RECIPE":
+                hdr_row = r
+                break
+        if hdr_row is None:
+            continue
+
+        matched_any = True
+
+        # Category title from Row 1 Col 1 if present
+        if not detected_category:
+            r1 = _clean(ws.cell(1, 1).value)
+            if r1 and r1.upper() != "CATEGORY":
+                detected_category = r1
+
+        # Determine effective max column without scanning 16,384 empty formatted columns
+        raw_max_c = min(ws.max_column or 1, 600)
+        eff_max_c = 2
+        empty_streak = 0
+        scan_rows = [r for r in range(hdr_row, min(hdr_row + 4, max_r + 1))]
+        for c in range(1, raw_max_c + 1):
+            has_val = any(ws.cell(r, c).value is not None and str(ws.cell(r, c).value).strip() != "" for r in scan_rows)
+            if has_val:
+                eff_max_c = c
+                empty_streak = 0
+            else:
+                empty_streak += 1
+                if empty_streak >= 25 and c > 10:
+                    break
+
+        # Detect COUNT / AMOUNT sub-header row
+        sub_row = None
+        for r in range(hdr_row + 1, min(hdr_row + 4, max_r + 1)):
+            row_vals = [_clean(ws.cell(r, c).value).upper() for c in range(1, eff_max_c + 1)]
+            if "COUNT" in row_vals:
+                sub_row = r
+                break
+
+        # Map outlet (COUNT, AMOUNT) column pairs
+        outlet_cols: List[tuple[str, int, Optional[int]]] = []
+        first_outlet_col = eff_max_c + 1
+        if sub_row is not None:
+            c = 3
+            while c <= eff_max_c:
+                sub_val = _clean(ws.cell(sub_row, c).value).upper()
+                if sub_val == "COUNT":
+                    if first_outlet_col > eff_max_c:
+                        first_outlet_col = c
+                    o_name = _clean(ws.cell(hdr_row, c).value)
+                    if not o_name and c > 3:
+                        o_name = _clean(ws.cell(hdr_row, c - 1).value)
+                    amt_col: Optional[int] = None
+                    if c + 1 <= eff_max_c and _clean(ws.cell(sub_row, c + 1).value).upper().startswith("AMOUNT"):
+                        amt_col = c + 1
+                    if o_name and not _is_skip_outlet(o_name):
+                        outlet_cols.append((o_name, c, amt_col))
+                    c += 2 if amt_col is not None else 1
+                else:
+                    c += 1
+
+        unit_end_col = min(first_outlet_col - 1, eff_max_c) if outlet_cols else min(eff_max_c, 6)
+        unit_cols = [c for c in range(3, unit_end_col + 1)]
+        data_start_row = (sub_row + 1) if sub_row is not None else (hdr_row + 1)
+
+        # Aggregate raw materials per outlet: outlet -> item_name -> item_dict
+        outlet_items: Dict[str, Dict[str, Dict[str, Any]]] = {}
+        current_parent_vals: Optional[Dict[str, tuple[float, float]]] = None
+
+        for r in range(data_start_row, max_r + 1):
+            cat_cell = _clean(ws.cell(r, 1).value)
+            recipe_cell = _clean(ws.cell(r, 2).value)
+            unit_parts = [_clean(ws.cell(r, uc).value) for uc in unit_cols if _clean(ws.cell(r, uc).value)]
+            unit_str = " · ".join(unit_parts)
+
+            row_vals: Dict[str, tuple[float, float]] = {}
+            row_has_numbers = False
+            for o_name, c_col, a_col in outlet_cols:
+                c_raw = ws.cell(r, c_col).value
+                a_raw = ws.cell(r, a_col).value if a_col is not None else None
+                c_num = _extract_numeric(c_raw)
+                a_num = _extract_numeric(a_raw)
+                if c_raw is not None and str(c_raw).strip() != "" and not str(c_raw).strip().startswith("="):
+                    row_has_numbers = True
+                if a_raw is not None and str(a_raw).strip() != "" and not str(a_raw).strip().startswith("="):
+                    row_has_numbers = True
+                row_vals[o_name] = (c_num, a_num)
+
+            if not cat_cell and not recipe_cell and not row_has_numbers:
+                current_parent_vals = None
+                continue
+
+            if cat_cell:
+                if row_has_numbers:
+                    current_parent_vals = row_vals
+                else:
+                    current_parent_vals = None
+
+            if not recipe_cell or _is_total_row(recipe_cell):
+                continue
+
+            # Only RECIPE column raw materials become items
+            effective_vals = row_vals if row_has_numbers else (current_parent_vals or {})
+            target_outlets = [o_name for o_name, _, _ in outlet_cols] if outlet_cols else ["All Outlets"]
+
+            for o_name in target_outlets:
+                cnt, amt = effective_vals.get(o_name, (0.0, 0.0))
+                if o_name not in outlet_items:
+                    outlet_items[o_name] = {}
+                if recipe_cell not in outlet_items[o_name]:
+                    outlet_items[o_name][recipe_cell] = {
+                        "name": recipe_cell,
+                        "size": unit_str,
+                        "menu_ref": "",
+                        "individual_sales": 0.0,
+                        "combo_sales": 0.0,
+                        "sales_qty": 0.0,
+                        "purchase_packs": 0.0,
+                        "purchase_units": 0.0,
+                        "sales_amount": 0.0,
+                        "purchase_amount": 0.0,
+                        "rmd_pct": 0.0,
+                        "size_breakdown": {},
+                    }
+                it = outlet_items[o_name][recipe_cell]
+                if unit_str and not it["size"]:
+                    it["size"] = unit_str
+                it["individual_sales"] += cnt
+                it["sales_qty"] += cnt
+                it["sales_amount"] += amt
+
+        for o_name, items_dict in outlet_items.items():
+            entry = ensure_outlet(o_name)
+            items_list = list(items_dict.values())
+            entry["items"].extend(items_list)
+            tot_sales = sum(it["sales_qty"] for it in entry["items"])
+            tot_sales_amt = sum(it["sales_amount"] for it in entry["items"])
+            entry["summary"]["individual_sales"] = tot_sales
+            entry["summary"]["total_sales_qty"] = tot_sales
+            entry["summary"]["sales_amount"] = tot_sales_amt
+
+    if not matched_any:
+        return None
+    return detected_category or filename
+
+
 @router.post("/excel-upload")
 async def upload_excel(
     file: UploadFile = File(...),
@@ -321,8 +501,24 @@ async def upload_excel(
             outlet_order.append(name)
         return outlets_map[name]
 
+    # --- Path 0.5: Category Excel with RECIPE column (extract ONLY RECIPE raw materials as items) ---
+    if low_name.endswith((".xlsx", ".xlsm")) and not outlet_order:
+        try:
+            recipe_cat = _parse_recipe_column_workbook(
+                contents,
+                filename,
+                ensure_outlet,
+                outlets_map,
+                outlet_order,
+            )
+            if recipe_cat is not None and outlet_order:
+                mode = "recipe_column_sales"
+                category = recipe_cat
+        except Exception:
+            pass
+
     # --- Path 1: Category Outlet Report (.xlsx/.xlsm with Outlet Name rows) ---
-    if low_name.endswith((".xlsx", ".xlsm")):
+    if low_name.endswith((".xlsx", ".xlsm")) and not outlet_order:
         try:
             wb = openpyxl.load_workbook(io.BytesIO(contents), data_only=True)
         except Exception as e:
