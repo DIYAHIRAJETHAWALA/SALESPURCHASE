@@ -1842,7 +1842,6 @@ export const CategoryUploadPage: React.FC = () => {
                                 <th className="py-2.5 px-3">Food Item Name</th>
                                 <th className="py-2.5 px-3 text-right">Purchase Qty</th>
                                 <th className="py-2.5 px-3 text-right">Purch Amt (₹)</th>
-                                <th className="py-2.5 px-3 text-right">Sales Qty</th>
                                 <th className="py-2.5 px-3 text-right">Diff (P − S)</th>
                               </tr>
                             </thead>
@@ -1861,7 +1860,6 @@ export const CategoryUploadPage: React.FC = () => {
                                     </td>
                                     <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_units)}</td>
                                     <td className="py-2.5 px-3 text-right font-semibold text-amber-800">{formatAmt(getItemAmt(item, 'purchase'))}</td>
-                                    <td className="py-2.5 px-3 text-right font-semibold text-emerald-700">{formatNum(matchedSales)}</td>
                                     <td className={`py-2.5 px-3 text-right font-bold ${diff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
                                       {diff > 0 ? `+${formatNum(diff)}` : formatNum(diff)}
                                     </td>
@@ -1870,7 +1868,7 @@ export const CategoryUploadPage: React.FC = () => {
                               })}
                               {purchItems.length === 0 && (
                                 <tr>
-                                  <td colSpan={5} className="py-8 text-center text-slate-400">No purchase items for this outlet.</td>
+                                  <td colSpan={4} className="py-8 text-center text-slate-400">No purchase items for this outlet.</td>
                                 </tr>
                               )}
                             </tbody>
@@ -1880,7 +1878,6 @@ export const CategoryUploadPage: React.FC = () => {
                                   <td className="py-2.5 px-3">Grand Total ({purchItems.length} items)</td>
                                   <td className="py-2.5 px-3 text-right font-mono text-amber-300">{formatNum(totalP)}</td>
                                   <td className="py-2.5 px-3 text-right font-mono text-amber-200">{formatAmt(totalPAmt)}</td>
-                                  <td className="py-2.5 px-3 text-right font-mono text-emerald-300">{formatNum(totalS)}</td>
                                   <td className={`py-2.5 px-3 text-right font-mono ${diffQty >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
                                     {diffQty > 0 ? `+${formatNum(diffQty)}` : formatNum(diffQty)}
                                   </td>
