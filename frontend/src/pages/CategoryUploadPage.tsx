@@ -593,29 +593,37 @@ export const CategoryUploadPage: React.FC = () => {
             purchase_amount: item.purchase_amount || 0,
           }));
 
-    const res = await fetch('/api/excel-upload/export', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        filename_prefix:
-          selectedOutlet === '__ALL__'
-            ? `All_Outlets_Sales_Purchase_RM_${selectedFoodCategory === '__ALL__' ? 'All' : selectedFoodCategory}`
-            : `${selectedOutlet}_Sales_Purchase_RM`,
-        summary_rows,
-        item_rows,
-      }),
-    });
-    if (!res.ok) return;
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download =
-      selectedOutlet === '__ALL__'
-        ? 'Sales_Purchase_Difference_RM_Report.xlsx'
-        : `${selectedOutlet.replace(/[^a-zA-Z0-9_-]/g, '_')}_Sales_Purchase_RM.xlsx`;
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const res = await fetch('/api/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          filename_prefix:
+            selectedOutlet === '__ALL__'
+              ? `All_Outlets_Sales_Purchase_RM_${selectedFoodCategory === '__ALL__' ? 'All' : selectedFoodCategory}`
+              : `${selectedOutlet}_Sales_Purchase_RM`,
+          summary_rows,
+          item_rows,
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`Export failed (${res.status})`);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download =
+        selectedOutlet === '__ALL__'
+          ? 'Sales_Purchase_Difference_RM_Report.xlsx'
+          : `${selectedOutlet.replace(/[^a-zA-Z0-9_-]/g, '_')}_Sales_Purchase_RM.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setError(err?.message || 'Failed to download Excel report.');
+    }
   };
 
   const getItemAmt = (item: ItemRow, kind: 'sales' | 'purchase'): number => {
