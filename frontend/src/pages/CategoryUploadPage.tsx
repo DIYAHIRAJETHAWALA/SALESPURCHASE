@@ -90,7 +90,7 @@ export const CategoryUploadPage: React.FC = () => {
   const [selectedOutlet, setSelectedOutlet] = useState<string>(() =>
     datasets.length > 0 ? '__ALL__' : ''
   );
-  const [selectedItem, setSelectedItem] = useState<string>('__SUMMARY__');
+  const [selectedItem, setSelectedItem] = useState<string>('__ALL_ITEMS__');
   // Date / period controls
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
@@ -304,7 +304,7 @@ export const CategoryUploadPage: React.FC = () => {
               .find((o) => o.outlet === selectedOutlet)
               ?.items.some((it) => it.name === selectedItem);
       if (!existsInCurrent) {
-        setSelectedItem(selectedOutlet === '__ALL__' ? '__SUMMARY__' : '__ALL_ITEMS__');
+        setSelectedItem('__ALL_ITEMS__');
       }
     }
   }, [activeData, selectedOutlet, selectedItem]);
@@ -400,7 +400,7 @@ export const CategoryUploadPage: React.FC = () => {
       setActiveCategoryIdx(-1);
       setActiveRawSheetIdx(0);
       setSelectedOutlet('__ALL__');
-      setSelectedItem('__SUMMARY__');
+      setSelectedItem('__ALL_ITEMS__');
       setItemSearch('');
     } catch (err: any) {
       setError(err?.message || 'Failed to parse Excel file.');
@@ -423,7 +423,7 @@ export const CategoryUploadPage: React.FC = () => {
     if (selectedOutlet !== '__ALL__' && nextData && !nextData.outlets.some((o) => o.outlet === selectedOutlet)) {
       setSelectedOutlet('__ALL__');
     }
-    setSelectedItem('__SUMMARY__');
+    setSelectedItem('__ALL_ITEMS__');
   };
 
   const uniqueItemNames = useMemo(() => {
@@ -707,7 +707,7 @@ export const CategoryUploadPage: React.FC = () => {
               setActiveCategoryIdx(-1);
               setActiveRawSheetIdx(0);
               setSelectedOutlet('__ALL__');
-              setSelectedItem('__SUMMARY__');
+              setSelectedItem('__ALL_ITEMS__');
               setItemSearch('');
             }}
             disabled={datasets.length === 0}
@@ -735,7 +735,7 @@ export const CategoryUploadPage: React.FC = () => {
                 setDatasets([]);
                 setActiveCategoryIdx(-1);
                 setSelectedOutlet('');
-                setSelectedItem('__SUMMARY__');
+                setSelectedItem('__ALL_ITEMS__');
                 setItemSearch('');
                 setError(null);
               }}
@@ -858,7 +858,7 @@ export const CategoryUploadPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setSelectedFoodCategory('__ALL__');
-                  setSelectedItem(selectedOutlet === '__ALL__' ? '__SUMMARY__' : '__ALL_ITEMS__');
+                  setSelectedItem('__ALL_ITEMS__');
                 }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
                   selectedFoodCategory === '__ALL__'
@@ -945,10 +945,8 @@ export const CategoryUploadPage: React.FC = () => {
                     onChange={(e) => {
                       const nextOutlet = e.target.value;
                       setSelectedOutlet(nextOutlet);
-                      if (nextOutlet !== '__ALL__' && selectedItem === '__SUMMARY__') {
+                      if (selectedItem === '__SUMMARY__') {
                         setSelectedItem('__ALL_ITEMS__');
-                      } else if (nextOutlet === '__ALL__' && selectedItem === '__ALL_ITEMS__') {
-                        setSelectedItem('__SUMMARY__');
                       }
                       setItemSearch('');
                     }}
@@ -973,11 +971,7 @@ export const CategoryUploadPage: React.FC = () => {
                     onChange={(e) => setSelectedItem(e.target.value)}
                     className="w-full sm:w-64 px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    {selectedOutlet === '__ALL__' ? (
-                      <option value="__SUMMARY__">Outlet Summary (1 row per Outlet)</option>
-                    ) : (
-                      <option value="__ALL_ITEMS__">All Items ({uniqueItemNames.length})</option>
-                    )}
+                    <option value="__ALL_ITEMS__">All Food Items ({uniqueItemNames.length})</option>
                     {uniqueItemNames.map((name) => (
                       <option key={name} value={name}>
                         {name}
