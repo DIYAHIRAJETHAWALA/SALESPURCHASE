@@ -249,11 +249,15 @@ def _parse_recipe_column_workbook(
     ensure_outlet: Any,
     outlets_map: Dict[str, Dict[str, Any]],
     outlet_order: List[str],
-) -> Optional[str]:
+    report_type_override: str = "",
+) -> Optional[tuple[str, str]]:
     """Parse category sheets that have a `RECIPE` column (Col B) and extract ONLY raw materials from `RECIPE` as items."""
+    from backend.analysis.item_combo_service import PACK_CONVERSIONS
+
     wb = ParserManager._load_excel_workbook(contents, filename)
     matched_any = False
     detected_category = ""
+    detected_kind = "sales"
 
     def _clean(val: Any) -> str:
         if val is None:
@@ -308,13 +312,42 @@ def _parse_recipe_column_workbook(
                 if empty_streak >= 25 and c > 10:
                     break
 
-        # Detect COUNT / AMOUNT sub-header row
+        # Detect COUNT / AMOUNT sub-header row and optional Price column
         sub_row = None
         for r in range(hdr_row + 1, min(hdr_row + 4, max_r + 1)):
             row_vals = [_clean(ws.cell(r, c).value).upper() for c in range(1, eff_max_c + 1)]
             if "COUNT" in row_vals:
                 sub_row = r
                 break
+
+        has_sales_row = False
+        if sub_row is not None and sub_row > hdr_row + 1:
+            for r in range(hdr_row + 1, sub_row):
+                if any(_clean(ws.cell(r, c).value).upper() == "SALES" for c in range(1, eff_max_c + 1)):
+                    has_sales_row = True
+                    break
+
+        price_col: Optional[int] = None
+        if sub_row is not None:
+            for c in range(1, eff_max_c + 1):
+                sv = _clean(ws.cell(sub_row, c).value).upper()
+                if sv in ("PRICE", "RATE", "UNIT PRICE"):
+                    price_col = c
+                    break
+
+        if report_type_override == "purchase":
+            is_purchase = True
+        elif report_type_override == "sales":
+            is_purchase = False
+        elif has_sales_row:
+            is_purchase = False
+        elif price_col is not None or _detect_report_type(filename) == "purchase":
+            is_purchase = True
+        else:
+            is_purchase = False
+
+        if is_purchase:
+            detected_kind = "purchase"
 
         # Map outlet (COUNT, AMOUNT) column pairs
         outlet_cols: List[tuple[str, int, Optional[int]]] = []
@@ -345,12 +378,14 @@ def _parse_recipe_column_workbook(
         # Aggregate raw materials per outlet: outlet -> item_name -> item_dict
         outlet_items: Dict[str, Dict[str, Dict[str, Any]]] = {}
         current_parent_vals: Optional[Dict[str, tuple[float, float]]] = None
+        seen_purchase_sigs: set[tuple[str, tuple[float, ...]]] = set()
 
         for r in range(data_start_row, max_r + 1):
             cat_cell = _clean(ws.cell(r, 1).value)
             recipe_cell = _clean(ws.cell(r, 2).value)
             unit_parts = [_clean(ws.cell(r, uc).value) for uc in unit_cols if _clean(ws.cell(r, uc).value)]
             unit_str = " · ".join(unit_parts)
+            row_price = _extract_numeric(ws.cell(r, price_col).value) if price_col is not None else 0.0
 
             row_vals: Dict[str, tuple[float, float]] = {}
             row_has_numbers = False
@@ -358,7 +393,7 @@ def _parse_recipe_column_workbook(
                 c_raw = ws.cell(r, c_col).value
                 a_raw = ws.cell(r, a_col).value if a_col is not None else None
                 c_num = _extract_numeric(c_raw)
-                a_num = _extract_numeric(a_raw)
+                a_num = _extract_numeric(a_raw) if a_col is not None else (c_num * row_price if row_price > 0 else 0.0)
                 if c_raw is not None and str(c_raw).strip() != "" and not str(c_raw).strip().startswith("="):
                     row_has_numbers = True
                 if a_raw is not None and str(a_raw).strip() != "" and not str(a_raw).strip().startswith("="):
@@ -378,9 +413,26 @@ def _parse_recipe_column_workbook(
             if not recipe_cell or _is_total_row(recipe_cell):
                 continue
 
+            # Deduplicate identical repeated purchase rows (e.g. BROWN BUN repeated under each burger recipe)
+            if is_purchase and row_has_numbers:
+                sig = (recipe_cell.upper(), tuple(row_vals[o_name][0] for o_name, _, _ in outlet_cols))
+                if sig in seen_purchase_sigs:
+                    continue
+                seen_purchase_sigs.add(sig)
+
             # Only RECIPE column raw materials become items
             effective_vals = row_vals if row_has_numbers else (current_parent_vals or {})
             target_outlets = [o_name for o_name, _, _ in outlet_cols] if outlet_cols else ["All Outlets"]
+
+            mult = 1.0
+            pack_desc = ""
+            if is_purchase:
+                norm_item = recipe_cell.strip().upper()
+                for k, v in PACK_CONVERSIONS.items():
+                    if k.upper() == norm_item:
+                        mult = float(v.get("unit_multiplier", 1.0) or 1.0)
+                        pack_desc = str(v.get("pack_desc", "") or "")
+                        break
 
             for o_name in target_outlets:
                 cnt, amt = effective_vals.get(o_name, (0.0, 0.0))
@@ -389,8 +441,8 @@ def _parse_recipe_column_workbook(
                 if recipe_cell not in outlet_items[o_name]:
                     outlet_items[o_name][recipe_cell] = {
                         "name": recipe_cell,
-                        "size": unit_str,
-                        "menu_ref": "",
+                        "size": pack_desc or unit_str,
+                        "menu_ref": f"₹{row_price:g}" if row_price > 0 else "",
                         "individual_sales": 0.0,
                         "combo_sales": 0.0,
                         "sales_qty": 0.0,
@@ -402,11 +454,18 @@ def _parse_recipe_column_workbook(
                         "size_breakdown": {},
                     }
                 it = outlet_items[o_name][recipe_cell]
-                if unit_str and not it["size"]:
-                    it["size"] = unit_str
-                it["individual_sales"] += cnt
-                it["sales_qty"] += cnt
-                it["sales_amount"] += amt
+                if (pack_desc or unit_str) and not it["size"]:
+                    it["size"] = pack_desc or unit_str
+                if row_price > 0 and not it["menu_ref"]:
+                    it["menu_ref"] = f"₹{row_price:g}"
+                if is_purchase:
+                    it["purchase_packs"] += cnt
+                    it["purchase_units"] += cnt * mult
+                    it["purchase_amount"] += amt
+                else:
+                    it["individual_sales"] += cnt
+                    it["sales_qty"] += cnt
+                    it["sales_amount"] += amt
 
         for o_name, items_dict in outlet_items.items():
             entry = ensure_outlet(o_name)
@@ -414,13 +473,20 @@ def _parse_recipe_column_workbook(
             entry["items"].extend(items_list)
             tot_sales = sum(it["sales_qty"] for it in entry["items"])
             tot_sales_amt = sum(it["sales_amount"] for it in entry["items"])
+            tot_packs = sum(it["purchase_packs"] for it in entry["items"])
+            tot_units = sum(it["purchase_units"] for it in entry["items"])
+            tot_purch_amt = sum(it["purchase_amount"] for it in entry["items"])
             entry["summary"]["individual_sales"] = tot_sales
             entry["summary"]["total_sales_qty"] = tot_sales
             entry["summary"]["sales_amount"] = tot_sales_amt
+            entry["summary"]["purchase_packs"] = tot_packs
+            entry["summary"]["purchase_units"] = tot_units
+            entry["summary"]["purchase_amount"] = tot_purch_amt
+            entry["summary"]["rmd_pct"] = round((tot_sales / tot_units) * 100, 2) if tot_units > 0 else 0.0
 
     if not matched_any:
         return None
-    return detected_category or filename
+    return (detected_category or filename, detected_kind)
 
 
 @router.post("/excel-upload")
@@ -502,17 +568,21 @@ async def upload_excel(
         return outlets_map[name]
 
     # --- Path 0.5: Category Excel with RECIPE column (extract ONLY RECIPE raw materials as items) ---
+    rt_override = report_type.strip().lower()
+    recipe_kind_detected = ""
     if low_name.endswith((".xlsx", ".xlsm")) and not outlet_order:
         try:
-            recipe_cat = _parse_recipe_column_workbook(
+            recipe_res = _parse_recipe_column_workbook(
                 contents,
                 filename,
                 ensure_outlet,
                 outlets_map,
                 outlet_order,
+                report_type_override=rt_override,
             )
-            if recipe_cat is not None and outlet_order:
-                mode = "recipe_column_sales"
+            if recipe_res is not None and outlet_order:
+                recipe_cat, recipe_kind_detected = recipe_res
+                mode = f"recipe_column_{recipe_kind_detected}"
                 category = recipe_cat
         except Exception:
             pass
@@ -615,8 +685,11 @@ async def upload_excel(
     # --- Path 2: Universal POS / Purchase / Sales Matrix or Flat Tabular via ParserManager ---
     detected_start = start_date
     detected_end = end_date
-    rt_override = report_type.strip().lower()
-    detected_report_type = rt_override if rt_override in ("sales", "purchase") else _detect_report_type(filename)
+    detected_report_type = (
+        recipe_kind_detected
+        if recipe_kind_detected in ("sales", "purchase")
+        else (rt_override if rt_override in ("sales", "purchase") else _detect_report_type(filename))
+    )
 
     if not outlet_order:
         try:
