@@ -36,6 +36,18 @@ const isJunkItemName = (name: string): boolean => {
   return false;
 };
 
+const isOutletLikeName = (name: string, knownOutlets?: Set<string>): boolean => {
+  const raw = String(name || '').trim();
+  if (!raw) return false;
+  if (knownOutlets && knownOutlets.has(normalizeOutletStr(raw))) return true;
+  if (/^\([^)]+\)\s*-/i.test(raw)) return true;
+  if (/\bOUT-\d+\b/i.test(raw)) return true;
+  if (/\b(enterprise|tastify|r k foods|msr foods|narayan food|shakti fast food|gajanand food|r j foods|n p food|samito food|warehouse)\b/i.test(raw)) {
+    return true;
+  }
+  return false;
+};
+
 const isPackagingName = (name: string): boolean => {
   const low = String(name || '').toLowerCase();
   return ['cup', 'straw', 'paper', 'bag', 'box', 'dish', 'puree', 'bottle', 'water', 'parcel', 'charger'].some((w) =>
@@ -120,6 +132,8 @@ export const CategoryUploadPage: React.FC = () => {
               const headers = sheet.headers || [];
               const rows = sheet.rows || [];
               if (headers.length === 0 || rows.length === 0) return [];
+              // Never turn horizontal outlet-column sheets into food items
+              if (headers.some((h) => isOutletLikeName(String(h || '')))) return [];
               let outletColIdx = headers.findIndex((h) => {
                 const low = String(h || '').toLowerCase();
                 return low.includes('outlet') || low.includes('location') || low.includes('branch') || low.includes('store');
@@ -133,7 +147,7 @@ export const CategoryUploadPage: React.FC = () => {
                 const items: ItemRow[] = [];
                 let rowSum = 0;
                 headers.forEach((h, cIdx) => {
-                  if (cIdx === outletColIdx || !h || isJunkItemName(String(h))) return;
+                  if (cIdx === outletColIdx || !h || isJunkItemName(String(h)) || isOutletLikeName(String(h))) return;
                   const num = parseFloat(String(r[cIdx] ?? '').replace(/,/g, ''));
                   if (isNaN(num) || num === 0) return;
                   rowSum += num;
@@ -173,10 +187,14 @@ export const CategoryUploadPage: React.FC = () => {
               return outList;
             });
 
+      const knownOutlets = new Set(dsOutlets.map((x) => normalizeOutletStr(x.outlet)));
       for (const o of dsOutlets) {
         const canonical = resolveCanonicalOutlet(o.outlet);
         const key = normalizeOutletStr(canonical);
         if (!key) continue;
+        const cleanItems = (o.items || []).filter(
+          (it) => !isJunkItemName(it.name) && !isOutletLikeName(it.name, knownOutlets)
+        );
         if (outletMap.has(key)) {
           const existing = outletMap.get(key)!;
           // Merge items by item name inside the same outlet
@@ -184,7 +202,7 @@ export const CategoryUploadPage: React.FC = () => {
           for (const it of existing.items) {
             itemMap.set(it.name.toLowerCase().trim(), { ...it });
           }
-          for (const it of o.items) {
+          for (const it of cleanItems) {
             const ik = it.name.toLowerCase().trim();
             if (itemMap.has(ik)) {
               const cur = itemMap.get(ik)!;
@@ -210,7 +228,7 @@ export const CategoryUploadPage: React.FC = () => {
         } else {
           outletMap.set(key, {
             outlet: canonical,
-            items: o.items.map((it) => ({ ...it })),
+            items: cleanItems.map((it) => ({ ...it })),
             summary: { ...o.summary },
           });
         }
@@ -410,11 +428,12 @@ export const CategoryUploadPage: React.FC = () => {
 
   const uniqueItemNames = useMemo(() => {
     if (!activeData) return [];
+    const knownOutlets = new Set(activeData.outlets.map((o) => normalizeOutletStr(o.outlet)));
     const seen = new Set<string>();
     const names: string[] = [];
     for (const o of activeData.outlets) {
       for (const it of o.items) {
-        if (!isJunkItemName(it.name) && !seen.has(it.name)) {
+        if (!isJunkItemName(it.name) && !isOutletLikeName(it.name, knownOutlets) && !seen.has(it.name)) {
           seen.add(it.name);
           names.push(it.name);
         }
