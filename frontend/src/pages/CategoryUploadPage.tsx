@@ -964,14 +964,14 @@ export const CategoryUploadPage: React.FC = () => {
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 whitespace-nowrap">
                     <Layers className="w-4 h-4 text-indigo-600" />
-                    Item:
+                    Raw Material:
                   </label>
                   <select
                     value={selectedItem}
                     onChange={(e) => setSelectedItem(e.target.value)}
                     className="w-full sm:w-64 px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    <option value="__ALL_ITEMS__">All Food Items ({uniqueItemNames.length})</option>
+                    <option value="__ALL_ITEMS__">All Raw Materials ({uniqueItemNames.length})</option>
                     {uniqueItemNames.map((name) => (
                       <option key={name} value={name}>
                         {name}
@@ -1125,7 +1125,7 @@ export const CategoryUploadPage: React.FC = () => {
                         }
                       }
                     }}
-                    placeholder="Search recipe, item or outlet (typo-friendly: tiky, tikky, veg tikki, Adajan)..."
+                    placeholder="Search raw material or outlet (typo-friendly: tiky, tikky, veg tikki, Adajan)..."
                     className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
