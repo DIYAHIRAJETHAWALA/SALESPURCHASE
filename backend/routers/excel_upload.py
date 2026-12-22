@@ -410,7 +410,7 @@ def _parse_recipe_column_workbook(
                 else:
                     current_parent_vals = None
 
-            if not recipe_cell or _is_total_row(recipe_cell) or recipe_cell.strip().upper() == "OIL":
+            if not recipe_cell or _is_total_row(recipe_cell):
                 continue
 
             # Deduplicate identical repeated purchase rows (e.g. BROWN BUN repeated under each burger recipe)
@@ -420,8 +420,9 @@ def _parse_recipe_column_workbook(
                     continue
                 seen_purchase_sigs.add(sig)
 
-            # Only RECIPE column raw materials become items
-            effective_vals = row_vals if row_has_numbers else (current_parent_vals or {})
+            # Only RECIPE column raw materials become items (OIL does not inherit parent qty)
+            is_oil_row = recipe_cell.strip().upper() == "OIL"
+            effective_vals = row_vals if row_has_numbers else ({} if is_oil_row else (current_parent_vals or {}))
             target_outlets = [o_name for o_name, _, _ in outlet_cols] if outlet_cols else ["All Outlets"]
 
             mult = 1.0

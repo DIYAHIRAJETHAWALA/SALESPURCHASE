@@ -30,7 +30,7 @@ const isJunkItemName = (name: string): boolean => {
   const low = String(name || '').trim().toLowerCase();
   if (!low || isTotalRowLabel(low)) return true;
   if (/^col\s*\d+$/i.test(low)) return true;
-  if (['oil', 'price', 'rate', 'mrp', 'total qty', 'total quantity', 'total count', 'sr no', 'sr. no', 's.no', 'sno'].includes(low)) {
+  if (['price', 'rate', 'mrp', 'total qty', 'total quantity', 'total count', 'sr no', 'sr. no', 's.no', 'sno'].includes(low)) {
     return true;
   }
   return false;
@@ -1227,7 +1227,7 @@ export const CategoryUploadPage: React.FC = () => {
               </div>
 
               {selectedItem !== '__SUMMARY__' && itemTypeFilter === 'all' ? (() => {
-                const salesRows = filteredAllOutletItems.filter(({ item }) => item.sales_qty > 0);
+                const salesRows = filteredAllOutletItems.filter(({ item }) => item.sales_qty > 0 || item.name.trim().toLowerCase() === 'oil');
                 const purchRows = filteredAllOutletItems.filter(({ item }) => item.purchase_packs > 0 || item.purchase_units > 0);
                 const totalS = salesRows.reduce((s, r) => s + r.item.sales_qty, 0);
                 const totalP = purchRows.reduce((s, r) => s + r.item.purchase_units, 0);
@@ -1303,7 +1303,7 @@ export const CategoryUploadPage: React.FC = () => {
                                     {item.name}
                                   </button>
                                 </td>
-                                <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{formatNum(item.sales_qty)}</td>
+                                <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{item.sales_qty > 0 ? formatNum(item.sales_qty) : ''}</td>
                                 <td className="py-2.5 px-3 text-right font-semibold text-blue-700 whitespace-nowrap">
                                   {formatMeasureQty(item.sales_qty, item.size)}
                                 </td>
@@ -1738,7 +1738,7 @@ export const CategoryUploadPage: React.FC = () => {
                 </div>
 
                 {itemTypeFilter === 'all' ? (() => {
-                  const salesItems = filteredItems.filter((it) => it.sales_qty > 0);
+                  const salesItems = filteredItems.filter((it) => it.sales_qty > 0 || it.name.trim().toLowerCase() === 'oil');
                   const purchItems = filteredItems.filter((it) => it.purchase_packs > 0 || it.purchase_units > 0);
                   const totalS = salesItems.reduce((s, r) => s + r.sales_qty, 0);
                   const totalP = purchItems.reduce((s, r) => s + r.purchase_units, 0);
@@ -1842,7 +1842,7 @@ export const CategoryUploadPage: React.FC = () => {
                                       {item.name}
                                     </button>
                                   </td>
-                                  <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{formatNum(item.sales_qty)}</td>
+                                  <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{item.sales_qty > 0 ? formatNum(item.sales_qty) : ''}</td>
                                   <td className="py-2.5 px-3 text-right font-semibold text-blue-700 whitespace-nowrap">
                                     {formatMeasureQty(item.sales_qty, item.size)}
                                   </td>

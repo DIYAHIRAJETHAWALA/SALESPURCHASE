@@ -294,7 +294,7 @@ function parseRecipeColumnWorkbook(
         currentParentVals = rowHasNumbers ? rowVals : null;
       }
 
-      if (!recipeCell || isTotalOrEmpty(recipeCell) || recipeCell.toUpperCase() === 'OIL') {
+      if (!recipeCell || isTotalOrEmpty(recipeCell)) {
         continue;
       }
 
@@ -304,7 +304,12 @@ function parseRecipeColumnWorkbook(
         seenPurchaseSigs.add(sig);
       }
 
-      const effectiveVals = rowHasNumbers ? rowVals : currentParentVals || new Map<string, [number, number]>();
+      const isOilRow = recipeCell.toUpperCase() === 'OIL';
+      const effectiveVals = rowHasNumbers
+        ? rowVals
+        : isOilRow
+        ? new Map<string, [number, number]>()
+        : currentParentVals || new Map<string, [number, number]>();
       const targetOutlets = outletCols.length > 0 ? outletCols.map((oc) => oc.name) : ['All Outlets'];
       const pack = isPurchase ? lookupPack(recipeCell) : { unit_multiplier: 1, pack_desc: '' };
 
@@ -359,7 +364,7 @@ function parseMatrixOrTabularWorkbook(
   const addRecord = (outlet: string, itemName: string, qty: number, amt: number, price: number) => {
     const oClean = cleanStr(outlet);
     const iClean = cleanStr(itemName);
-    if (!oClean || !iClean || isDirectOrExcluded(oClean) || isTotalOrEmpty(iClean) || iClean.toUpperCase() === 'OIL') {
+    if (!oClean || !iClean || isDirectOrExcluded(oClean) || isTotalOrEmpty(iClean)) {
       return;
     }
     if (!outletsMap.has(oClean)) outletsMap.set(oClean, new Map());
