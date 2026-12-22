@@ -9,6 +9,7 @@ import { useUploadedData, UploadResult, OutletData, ItemRow } from '../context/U
 import { fuzzyOutletScore, isTotalRowLabel, normalizeOutletStr, resolveCanonicalOutlet } from '../utils/outletFuzzy';
 import { isCoreFoodItem } from '../utils/coreFoodFilter';
 import { fuzzyMatch } from '../utils/fuzzySearch';
+import { parseExcelFileClientSide } from '../utils/clientExcelParser';
 import { RecipeModal } from '../components/RecipeModal';
 import { DEFAULT_OUTLETS } from '../utils/defaultOutlets';
 import {
@@ -326,13 +327,8 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
     try {
       const uploaded: UploadResult[] = [];
       for (const file of Array.from(files)) {
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('period_label', file.name);
-        formData.append('start_date', '');
-        formData.append('end_date', '');
-        const res = await fetch('/api/excel-upload', { method: 'POST', body: formData });
-        if (res.ok) uploaded.push(await res.json());
+        const res = await parseExcelFileClientSide(file, { periodLabel: file.name });
+        uploaded.push(res);
       }
       if (uploaded.length > 0) {
         setHideDbTotals(false);

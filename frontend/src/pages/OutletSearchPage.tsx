@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { parseExcelFileClientSide } from '../utils/clientExcelParser';
 import {
   Search, Store, Upload, X, FileSpreadsheet, ChevronRight,
   TrendingUp, Package, Percent, AlertCircle, Loader2, ArrowRight, Database, Utensils
@@ -302,17 +303,7 @@ export const OutletSearchPage: React.FC<OutletSearchPageProps> = ({ onSelectOutl
     try {
       const uploaded: UploadResult[] = [];
       for (const file of Array.from(files)) {
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('period_label', file.name);
-        formData.append('start_date', '');
-        formData.append('end_date', '');
-        const res = await fetch('/api/excel-upload', { method: 'POST', body: formData });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({ detail: 'Upload failed' }));
-          throw new Error(err.detail || 'Upload failed');
-        }
-        const data: UploadResult = await res.json();
+        const data = await parseExcelFileClientSide(file, { periodLabel: file.name });
         uploaded.push(data);
       }
       setDatasets((prev) => {

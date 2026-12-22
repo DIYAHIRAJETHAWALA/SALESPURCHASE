@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { parseExcelFileClientSide } from '../utils/clientExcelParser';
 import {
   Store, Search, ArrowUpDown, FileSpreadsheet, ChevronRight, Upload
 } from 'lucide-react';
@@ -156,15 +157,8 @@ export const AllOutletsPage: React.FC<AllOutletsPageProps> = ({ onSelectOutlet }
     try {
       const uploaded: UploadResult[] = [];
       for (const file of Array.from(files)) {
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('period_label', file.name);
-        formData.append('start_date', '');
-        formData.append('end_date', '');
-        const res = await fetch('/api/excel-upload', { method: 'POST', body: formData });
-        if (res.ok) {
-          uploaded.push(await res.json());
-        }
+        const data = await parseExcelFileClientSide(file, { periodLabel: file.name });
+        uploaded.push(data);
       }
       if (uploaded.length > 0) {
         setDatasets((prev) => {

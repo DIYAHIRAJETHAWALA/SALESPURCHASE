@@ -57,22 +57,78 @@ export const FriesReconciliationSection: React.FC<{ outlets: OutletData[] }> = (
       setResult(null);
       return;
     }
-    let cancelled = false;
-    fetch('/api/analytics/fries-analysis', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ outlets, config }),
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!cancelled && data && Array.isArray(data.outlets)) {
-          setResult(data);
+    const rows: FriesOutletRow[] = outlets.map((o) => {
+      let purchased_packs = 0;
+      let individual_plates = 0;
+      let combo_portions = 0;
+      for (const it of o.items || []) {
+        const up = (it.name || '').toUpperCase();
+        if (up.includes('FRIES') || up.includes('FRENCH FRIES')) {
+          purchased_packs += it.purchase_packs || 0;
+          if (up.startsWith('(CO)') || up.includes('COMBO')) {
+            combo_portions += it.combo_sales || it.sales_qty || 0;
+          } else {
+            individual_plates += it.individual_sales || it.sales_qty || 0;
+          }
         }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
+      }
+      const purchased_grams = purchased_packs * config.pack_weight_grams;
+      const individual_loaded_grams = individual_plates * config.individual_loaded_grams;
+      const individual_actual_grams = individual_plates * config.individual_actual_grams;
+      const combo_grams = combo_portions * config.combo_grams;
+      const total_consumption_grams = individual_actual_grams + combo_grams;
+      const total_loaded_grams = individual_loaded_grams + combo_grams;
+      const remaining_stock_grams = purchased_grams - total_consumption_grams;
+      const remaining_stock_packs =
+        config.pack_weight_grams > 0 ? remaining_stock_grams / config.pack_weight_grams : 0;
+      const expected_vs_actual_diff_grams = individual_loaded_grams - individual_actual_grams;
+      return {
+        outlet: o.outlet,
+        purchased_packs,
+        purchased_grams,
+        individual_plates,
+        individual_loaded_grams,
+        individual_actual_grams,
+        combo_portions,
+        combo_grams,
+        total_consumption_grams,
+        total_loaded_grams,
+        remaining_stock_grams,
+        remaining_stock_packs,
+        expected_vs_actual_diff_grams,
+      };
+    });
+    const totals: Omit<FriesOutletRow, 'outlet'> = rows.reduce(
+      (acc, r) => ({
+        purchased_packs: acc.purchased_packs + r.purchased_packs,
+        purchased_grams: acc.purchased_grams + r.purchased_grams,
+        individual_plates: acc.individual_plates + r.individual_plates,
+        individual_loaded_grams: acc.individual_loaded_grams + r.individual_loaded_grams,
+        individual_actual_grams: acc.individual_actual_grams + r.individual_actual_grams,
+        combo_portions: acc.combo_portions + r.combo_portions,
+        combo_grams: acc.combo_grams + r.combo_grams,
+        total_consumption_grams: acc.total_consumption_grams + r.total_consumption_grams,
+        total_loaded_grams: acc.total_loaded_grams + r.total_loaded_grams,
+        remaining_stock_grams: acc.remaining_stock_grams + r.remaining_stock_grams,
+        remaining_stock_packs: acc.remaining_stock_packs + r.remaining_stock_packs,
+        expected_vs_actual_diff_grams: acc.expected_vs_actual_diff_grams + r.expected_vs_actual_diff_grams,
+      }),
+      {
+        purchased_packs: 0,
+        purchased_grams: 0,
+        individual_plates: 0,
+        individual_loaded_grams: 0,
+        individual_actual_grams: 0,
+        combo_portions: 0,
+        combo_grams: 0,
+        total_consumption_grams: 0,
+        total_loaded_grams: 0,
+        remaining_stock_grams: 0,
+        remaining_stock_packs: 0,
+        expected_vs_actual_diff_grams: 0,
+      }
+    );
+    setResult({ config, outlets: rows, totals });
   }, [outlets, config]);
 
   const filteredRows = useMemo(() => {

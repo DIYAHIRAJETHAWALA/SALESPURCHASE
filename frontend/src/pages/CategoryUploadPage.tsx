@@ -8,6 +8,7 @@ import {
 import { normalizeOutletStr, resolveCanonicalOutlet, isTotalRowLabel } from '../utils/outletFuzzy';
 import { isCoreFoodItem, CORE_FOOD_CATEGORIES, FoodCategory, getFoodCategory } from '../utils/coreFoodFilter';
 import { fuzzyMatch } from '../utils/fuzzySearch';
+import { parseExcelFileClientSide } from '../utils/clientExcelParser';
 import { RecipeModal } from '../components/RecipeModal';
 import { DEFAULT_RECIPE_BOM, findMatchingRecipe, RecipeBomItem } from '../utils/recipeBom';
 import {
@@ -367,26 +368,12 @@ export const CategoryUploadPage: React.FC = () => {
     try {
       const uploaded: UploadResult[] = [];
       for (const file of fileArr) {
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('period_label', labelOverride || periodLabel || file.name);
-        formData.append('start_date', sdOverride || startDate || '');
-        formData.append('end_date', edOverride || endDate || '');
-        if (roleOverride) {
-          formData.append('report_type', roleOverride);
-        }
-
-        const res = await fetch('/api/excel-upload', {
-          method: 'POST',
-          body: formData,
+        const json = await parseExcelFileClientSide(file, {
+          periodLabel: labelOverride || periodLabel || file.name,
+          startDate: sdOverride || startDate || '',
+          endDate: edOverride || endDate || '',
+          reportType: roleOverride,
         });
-
-        if (!res.ok) {
-          const errBody = await res.json().catch(() => ({}));
-          throw new Error(errBody.detail || `Upload failed for ${file.name} (${res.status})`);
-        }
-
-        const json: UploadResult = await res.json();
         uploaded.push(json);
       }
 
