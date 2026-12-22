@@ -629,7 +629,7 @@ export const CategoryUploadPage: React.FC = () => {
     Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
   const formatMeasureQty = (qty: number, sizeStr?: string, packs?: number): string => {
-    if (!qty || qty <= 0) return '—';
+    if (!qty || qty <= 0) return '';
     const raw = String(sizeStr || '').trim();
     const fmt = (val: number) =>
       Number.isInteger(val) ? val.toLocaleString() : val.toLocaleString(undefined, { maximumFractionDigits: 2 });
