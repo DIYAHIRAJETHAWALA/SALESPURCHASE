@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { parseExcelFileClientSide } from '../utils/clientExcelParser';
 import {
   Search, Store, Upload, X, FileSpreadsheet, ChevronRight,
-  TrendingUp, Package, Percent, AlertCircle, Loader2, ArrowRight, Database, Utensils
+  TrendingUp, Package, Percent, AlertCircle, Loader2, ArrowRight, Database, Utensils, Plus, Check
 } from 'lucide-react';
 import { useUploadedData, UploadResult, ItemRow } from '../context/UploadedDataContext';
 import { fetchOutletsList } from '../api';
@@ -51,6 +51,23 @@ export const OutletSearchPage: React.FC<OutletSearchPageProps> = ({ onSelectOutl
   const [itemFilter, setItemFilter] = useState('');
   const [selectedOutlet, setSelectedOutlet] = useState<OutletRow | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Add New Outlet (via Master Franchise) state
+  const [showAddOutlet, setShowAddOutlet] = useState(false);
+  const [newOutletName, setNewOutletName] = useState('');
+  const [newMasterFranchise, setNewMasterFranchise] = useState('Master Franchise');
+  const [newOutletCode, setNewOutletCode] = useState('');
+  const [newOutletCity, setNewOutletCity] = useState('');
+
+  // Add / Update Combo & Items state
+  const [showComboModal, setShowComboModal] = useState(false);
+  const [comboOutlet, setComboOutlet] = useState('');
+  const [comboKind, setComboKind] = useState<'combo' | 'item'>('combo');
+  const [comboName, setComboName] = useState('');
+  const [comboSize, setComboSize] = useState('');
+  const [comboSalesQty, setComboSalesQty] = useState('');
+  const [comboPurchQty, setComboPurchQty] = useState('');
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   useEffect(() => {
     // ── Step 1: Seed built-in outlets immediately (no network needed) ──
@@ -343,6 +360,195 @@ export const OutletSearchPage: React.FC<OutletSearchPageProps> = ({ onSelectOutl
     }
   };
 
+  const handleCreateOutlet = (e: React.FormEvent) => {
+    e.preventDefault();
+    const rawName = newOutletName.trim();
+    if (!rawName) return;
+    const mfLabel = newMasterFranchise.trim();
+    const fullName =
+      mfLabel && !rawName.toLowerCase().includes(mfLabel.toLowerCase()) && mfLabel !== 'Direct'
+        ? `${rawName} (${mfLabel})`
+        : rawName;
+
+    const newOutletData = {
+      outlet: fullName,
+      summary: {
+        individual_sales: 0,
+        combo_sales: 0,
+        total_sales_qty: 0,
+        purchase_packs: 0,
+        purchase_units: 0,
+        rmd_pct: 0,
+        size_breakdown: {},
+      },
+      items: [] as ItemRow[],
+    };
+
+    setDatasets((prev) => {
+      const manualKey = 'Manual_Outlets_&_Combos.xlsx';
+      const existingIdx = prev.findIndex((d) => d.filename === manualKey);
+      if (existingIdx >= 0) {
+        const copy = [...prev];
+        const ds = { ...copy[existingIdx], outlets: [...copy[existingIdx].outlets] };
+        if (!ds.outlets.some((o) => normalizeOutletStr(o.outlet) === normalizeOutletStr(fullName))) {
+          ds.outlets.push(newOutletData);
+        }
+        copy[existingIdx] = ds;
+        return copy;
+      }
+      const manualDs: UploadResult = {
+        mode: 'manual',
+        report_type: 'sales',
+        category: 'Manual Outlets & Combos',
+        filename: manualKey,
+        period_label: 'Manual Additions',
+        start_date: '',
+        end_date: '',
+        week_label: '',
+        month_label: '',
+        size_headers: [],
+        outlets: [newOutletData],
+        raw_sheets: [],
+      };
+      return [...prev, manualDs];
+    });
+
+    setDbOutlets((prev) => {
+      if (prev.some((o) => normalizeOutletStr(o.outlet) === normalizeOutletStr(fullName))) return prev;
+      return [
+        {
+          outlet: fullName,
+          code: newOutletCode.trim() || null,
+          city: newOutletCity.trim() || null,
+          aliases: [rawName],
+          source: 'database',
+          individual_sales: 0,
+          combo_sales: 0,
+          total_sales_qty: 0,
+          purchase_packs: 0,
+          purchase_units: 0,
+          rmd_pct: 0,
+          items: [],
+        },
+        ...prev,
+      ];
+    });
+
+    setNewOutletName('');
+    setNewOutletCode('');
+    setNewOutletCity('');
+    setShowAddOutlet(false);
+    setQuery(rawName);
+    setActionNotice(`Added new outlet "${fullName}"`);
+    setTimeout(() => setActionNotice(null), 4000);
+  };
+
+  const handleSaveComboOrItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetOutlet = comboOutlet.trim();
+    const rawItemName = comboName.trim();
+    if (!targetOutlet || !rawItemName) return;
+
+    const finalName =
+      comboKind === 'combo' && !rawItemName.toLowerCase().startsWith('(co)') && !rawItemName.toLowerCase().includes('combo')
+        ? `(CO) ${rawItemName}`
+        : rawItemName;
+    const sQty = parseFloat(comboSalesQty) || 0;
+    const pQty = parseFloat(comboPurchQty) || 0;
+    const isCombo = comboKind === 'combo' || finalName.toLowerCase().startsWith('(co)') || finalName.toLowerCase().includes('combo');
+
+    setDatasets((prev) => {
+      const manualKey = 'Manual_Outlets_&_Combos.xlsx';
+      const next = prev.map((d) => ({ ...d, outlets: d.outlets.map((o) => ({ ...o, items: [...o.items], summary: { ...o.summary } })) }));
+      let manualDs = next.find((d) => d.filename === manualKey);
+      if (!manualDs) {
+        manualDs = {
+          mode: 'manual',
+          report_type: 'sales',
+          category: 'Manual Outlets & Combos',
+          filename: manualKey,
+          period_label: 'Manual Additions',
+          start_date: '',
+          end_date: '',
+          week_label: '',
+          month_label: '',
+          size_headers: [],
+          outlets: [],
+          raw_sheets: [],
+        };
+        next.push(manualDs);
+      }
+
+      const normTarget = normalizeOutletStr(targetOutlet);
+      let outletEntry = manualDs.outlets.find((o) => normalizeOutletStr(o.outlet) === normTarget);
+      if (!outletEntry) {
+        outletEntry = {
+          outlet: targetOutlet,
+          summary: {
+            individual_sales: 0,
+            combo_sales: 0,
+            total_sales_qty: 0,
+            purchase_packs: 0,
+            purchase_units: 0,
+            rmd_pct: 0,
+            size_breakdown: {},
+          },
+          items: [],
+        };
+        manualDs.outlets.push(outletEntry);
+      }
+
+      const existingItem = outletEntry.items.find((it) => it.name.toLowerCase().trim() === finalName.toLowerCase().trim());
+      if (existingItem) {
+        existingItem.size = comboSize.trim() || existingItem.size;
+        existingItem.individual_sales = isCombo ? 0 : sQty;
+        existingItem.combo_sales = isCombo ? sQty : 0;
+        existingItem.sales_qty = sQty;
+        existingItem.purchase_packs = pQty;
+        existingItem.purchase_units = pQty;
+        existingItem.rmd_pct = pQty > 0 ? Math.round((sQty / pQty) * 10000) / 100 : 0;
+      } else {
+        outletEntry.items.push({
+          name: finalName,
+          size: comboSize.trim(),
+          menu_ref: '',
+          individual_sales: isCombo ? 0 : sQty,
+          combo_sales: isCombo ? sQty : 0,
+          sales_qty: sQty,
+          purchase_packs: pQty,
+          purchase_units: pQty,
+          rmd_pct: pQty > 0 ? Math.round((sQty / pQty) * 10000) / 100 : 0,
+          size_breakdown: {},
+        });
+      }
+
+      const totIndiv = outletEntry.items.reduce((s, i) => s + i.individual_sales, 0);
+      const totCombo = outletEntry.items.reduce((s, i) => s + i.combo_sales, 0);
+      const totSales = outletEntry.items.reduce((s, i) => s + i.sales_qty, 0);
+      const totPacks = outletEntry.items.reduce((s, i) => s + i.purchase_packs, 0);
+      const totUnits = outletEntry.items.reduce((s, i) => s + i.purchase_units, 0);
+      outletEntry.summary = {
+        ...outletEntry.summary,
+        individual_sales: totIndiv,
+        combo_sales: totCombo,
+        total_sales_qty: totSales,
+        purchase_packs: totPacks,
+        purchase_units: totUnits,
+        rmd_pct: totUnits > 0 ? Math.round((totSales / totUnits) * 10000) / 100 : 0,
+      };
+
+      return next;
+    });
+
+    setComboName('');
+    setComboSize('');
+    setComboSalesQty('');
+    setComboPurchQty('');
+    setShowComboModal(false);
+    setActionNotice(`Updated "${finalName}" for ${targetOutlet}`);
+    setTimeout(() => setActionNotice(null), 4000);
+  };
+
   return (
     <div className="p-6 max-w-5xl mx-auto space-y-6">
       {/* Header */}
@@ -386,8 +592,8 @@ export const OutletSearchPage: React.FC<OutletSearchPageProps> = ({ onSelectOutl
           )}
         </div>
 
-        {/* Result count */}
-        <div className="flex items-center justify-between text-xs text-slate-500 font-medium px-1">
+        {/* Result count & Quick Add Actions */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 font-medium px-1">
           <span>
             {totalOutlets === 0
               ? 'No outlets loaded yet — upload an Excel/CSV below'
@@ -395,7 +601,240 @@ export const OutletSearchPage: React.FC<OutletSearchPageProps> = ({ onSelectOutl
               ? `${searchResults.length} outlet${searchResults.length !== 1 ? 's' : ''} matched for "${query}"`
               : `${totalOutlets} outlets ready — click any outlet or type to filter`}
           </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setShowAddOutlet((v) => !v);
+                setShowComboModal(false);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add New Outlet (Master Franchise)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setComboOutlet(activeOutlet?.outlet || allOutlets[0]?.outlet || '');
+                setShowComboModal((v) => !v);
+                setShowAddOutlet(false);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-sm transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add / Update Combo
+            </button>
+          </div>
         </div>
+
+        {actionNotice && (
+          <div className="flex items-center gap-2 p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs font-semibold">
+            <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{actionNotice}</span>
+          </div>
+        )}
+
+        {/* Add New Outlet (Master Franchise) Panel */}
+        {showAddOutlet && (
+          <form
+            onSubmit={handleCreateOutlet}
+            className="bg-blue-50/70 border border-blue-200 rounded-xl p-4 space-y-3 shadow-sm"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Store className="w-4 h-4 text-blue-600" />
+                Add New Outlet via Master Franchise
+              </h3>
+              <button type="button" onClick={() => setShowAddOutlet(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Master Franchise</label>
+                <input
+                  type="text"
+                  list="mf-options"
+                  value={newMasterFranchise}
+                  onChange={(e) => setNewMasterFranchise(e.target.value)}
+                  placeholder="Master Franchise"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-blue-500"
+                />
+                <datalist id="mf-options">
+                  <option value="Master Franchise" />
+                  <option value="Surat Master Franchise" />
+                  <option value="Vadodara Master Franchise" />
+                  <option value="Ahmedabad Master Franchise" />
+                  <option value="Bharuch Master Franchise" />
+                  <option value="Direct" />
+                </datalist>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Outlet Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={newOutletName}
+                  onChange={(e) => setNewOutletName(e.target.value)}
+                  placeholder="e.g. (VESU) - ABC ENTERPRISE"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Outlet Code</label>
+                <input
+                  type="text"
+                  value={newOutletCode}
+                  onChange={(e) => setNewOutletCode(e.target.value)}
+                  placeholder="e.g. OUT-075"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">City / Area</label>
+                <input
+                  type="text"
+                  value={newOutletCity}
+                  onChange={(e) => setNewOutletCity(e.target.value)}
+                  placeholder="e.g. Surat"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-blue-500"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAddOutlet(false)}
+                className="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+              >
+                Save Outlet
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Add / Update Combo & Items Panel */}
+        {showComboModal && (
+          <form
+            onSubmit={handleSaveComboOrItem}
+            className="bg-indigo-50/70 border border-indigo-200 rounded-xl p-4 space-y-3 shadow-sm"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Utensils className="w-4 h-4 text-indigo-600" />
+                Add / Update Combo or Food Item
+              </h3>
+              <button type="button" onClick={() => setShowComboModal(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div className="lg:col-span-2">
+                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Outlet *</label>
+                <input
+                  type="text"
+                  required
+                  list="outlet-select-options"
+                  value={comboOutlet}
+                  onChange={(e) => setComboOutlet(e.target.value)}
+                  placeholder="Select or type outlet name..."
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-indigo-500"
+                />
+                <datalist id="outlet-select-options">
+                  {allOutlets.map((o) => (
+                    <option key={o.outlet} value={o.outlet} />
+                  ))}
+                </datalist>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Type</label>
+                <select
+                  value={comboKind}
+                  onChange={(e) => setComboKind(e.target.value as 'combo' | 'item')}
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-indigo-500"
+                >
+                  <option value="combo">Combo</option>
+                  <option value="item">Food Item / Raw Material</option>
+                </select>
+              </div>
+              <div className="lg:col-span-2">
+                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Combo / Item Name *</label>
+                <input
+                  type="text"
+                  required
+                  list="combo-name-options"
+                  value={comboName}
+                  onChange={(e) => setComboName(e.target.value)}
+                  placeholder="e.g. (CO) Cheesy Burger+French Fries 80"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-indigo-500"
+                />
+                <datalist id="combo-name-options">
+                  <option value="(CO) Cheesy Burger+French Fries 80" />
+                  <option value="(CO) Tangy Burger+French Fries+Big Cold Coffee" />
+                  <option value="(CO) Cheesy Burger+Big Cold Coffee 75" />
+                  <option value="(CO) Cheesy Burger (1+1) 90" />
+                  <option value="(CO) Pizza Margherita+French Fries+Bigger Cold Chocolate" />
+                </datalist>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Unit / Weight (e.g. 20g, 1)</label>
+                <input
+                  type="text"
+                  value={comboSize}
+                  onChange={(e) => setComboSize(e.target.value)}
+                  placeholder="e.g. 120g or 1"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-indigo-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Sales Qty</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={comboSalesQty}
+                  onChange={(e) => setComboSalesQty(e.target.value)}
+                  placeholder="0"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-indigo-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Purchase Qty</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={comboPurchQty}
+                  onChange={(e) => setComboPurchQty(e.target.value)}
+                  placeholder="0"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-indigo-500"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowComboModal(false)}
+                className="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-1.5 text-xs font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700"
+              >
+                Save / Update
+              </button>
+            </div>
+          </form>
+        )}
 
         {/* Outlet Options List */}
         {totalOutlets > 0 && (
@@ -573,6 +1012,18 @@ export const OutletSearchPage: React.FC<OutletSearchPageProps> = ({ onSelectOutl
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setComboOutlet(activeOutlet.outlet);
+                  setShowComboModal(true);
+                  setShowAddOutlet(false);
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Update Combo / Item
+              </button>
               {activeOutlet.dbId && onSelectOutlet && (
                 <button
                   onClick={() => onSelectOutlet(activeOutlet.dbId!)}
