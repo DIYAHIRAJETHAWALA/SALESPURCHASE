@@ -642,6 +642,64 @@ export const CategoryUploadPage: React.FC = () => {
   const formatNum = (n: number) =>
     Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
+  const formatMeasureQty = (qty: number, sizeStr?: string, packs?: number): string => {
+    if (!qty || qty <= 0) return '—';
+    const raw = String(sizeStr || '').trim();
+    const fmt = (val: number) =>
+      Number.isInteger(val) ? val.toLocaleString() : val.toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+    if (raw.includes('=')) {
+      const segments = raw.split('=').map((s) => s.trim());
+      const lastSeg = segments[segments.length - 1] || '';
+      const m = lastSeg.match(/(\d+(?:\.\d+)?)\s*(kg|g|gm|gms|ml|l|ltr|litre|litres|pcs|pc|pic|pics)/i);
+      if (m) {
+        const val = parseFloat(m[1]);
+        const unit = m[2].toLowerCase();
+        const baseCount = packs && packs > 0 ? packs : qty;
+        if (unit === 'kg') return `${fmt(baseCount * val)} kg`;
+        if (unit === 'g' || unit === 'gm' || unit === 'gms') {
+          const totalG = baseCount * val;
+          return totalG >= 1000 ? `${fmt(totalG / 1000)} kg` : `${fmt(totalG)} g`;
+        }
+        if (unit === 'l' || unit === 'ltr' || unit === 'litre' || unit === 'litres') {
+          return `${fmt(baseCount * val)} L`;
+        }
+        if (unit === 'ml') {
+          const totalMl = qty * val;
+          return totalMl >= 1000 ? `${fmt(totalMl / 1000)} L` : `${fmt(totalMl)} ml`;
+        }
+        return `${fmt(qty)} pcs`;
+      }
+    }
+
+    const matches = [...raw.matchAll(/(\d+(?:\.\d+)?)\s*(kg|g|gm|gms|ml|l|ltr|litre|litres|pcs|pc|pic|pics)/gi)];
+    if (matches.length > 0) {
+      const wv = matches.find((x) => /^(kg|g|gm|gms|ml|l|ltr|litre|litres)$/i.test(x[2])) || matches[matches.length - 1];
+      const val = parseFloat(wv[1]);
+      const unit = wv[2].toLowerCase();
+      if (unit === 'kg') return `${fmt(qty * val)} kg`;
+      if (unit === 'g' || unit === 'gm' || unit === 'gms') {
+        const totalG = qty * val;
+        return totalG >= 1000 ? `${fmt(totalG / 1000)} kg` : `${fmt(totalG)} g`;
+      }
+      if (unit === 'l' || unit === 'ltr' || unit === 'litre' || unit === 'litres') {
+        return `${fmt(qty * val)} L`;
+      }
+      if (unit === 'ml') {
+        const totalMl = qty * val;
+        return totalMl >= 1000 ? `${fmt(totalMl / 1000)} L` : `${fmt(totalMl)} ml`;
+      }
+      return `${fmt(qty * val)} pcs`;
+    }
+
+    if (/^\d+(?:\.\d+)?$/.test(raw)) {
+      const mult = parseFloat(raw);
+      return `${fmt(qty * mult)} pcs`;
+    }
+
+    return `${fmt(qty)} pcs`;
+  };
+
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-6 space-y-6">
       {/* Header */}
@@ -1256,6 +1314,8 @@ export const CategoryUploadPage: React.FC = () => {
                             <tr>
                               <th className="py-2.5 px-3">Outlet</th>
                               <th className="py-2.5 px-3">Food Item Name</th>
+                              <th className="py-2.5 px-3 text-right">Sales Qty</th>
+                              <th className="py-2.5 px-3 text-right">Weight / Vol</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
@@ -1285,11 +1345,15 @@ export const CategoryUploadPage: React.FC = () => {
                                     {item.name}
                                   </button>
                                 </td>
+                                <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{formatNum(item.sales_qty)}</td>
+                                <td className="py-2.5 px-3 text-right font-semibold text-blue-700 whitespace-nowrap">
+                                  {formatMeasureQty(item.sales_qty, item.size)}
+                                </td>
                               </tr>
                             ))}
                             {salesRows.length === 0 && (
                               <tr>
-                                <td colSpan={2} className="py-8 text-center text-slate-400">No sales items match filter.</td>
+                                <td colSpan={4} className="py-8 text-center text-slate-400">No sales items match filter.</td>
                               </tr>
                             )}
                           </tbody>
@@ -1297,6 +1361,8 @@ export const CategoryUploadPage: React.FC = () => {
                             <tfoot className="bg-slate-900 text-white text-xs font-bold sticky bottom-0">
                               <tr>
                                 <td colSpan={2} className="py-2.5 px-3">Total ({salesRows.length} rows)</td>
+                                <td className="py-2.5 px-3 text-right font-mono text-emerald-300">{formatNum(totalS)}</td>
+                                <td className="py-2.5 px-3"></td>
                               </tr>
                             </tfoot>
                           )}
@@ -1320,6 +1386,8 @@ export const CategoryUploadPage: React.FC = () => {
                             <tr>
                               <th className="py-2.5 px-3">Outlet</th>
                               <th className="py-2.5 px-3">Food Item Name</th>
+                              <th className="py-2.5 px-3 text-right">Purchase Qty</th>
+                              <th className="py-2.5 px-3 text-right">Weight / Vol</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
@@ -1334,11 +1402,15 @@ export const CategoryUploadPage: React.FC = () => {
                                 <td className="py-2.5 px-3 font-medium text-slate-900">
                                   <span>{item.name}</span>
                                 </td>
+                                <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_units)}</td>
+                                <td className="py-2.5 px-3 text-right font-semibold text-amber-800 whitespace-nowrap">
+                                  {formatMeasureQty(item.purchase_units, item.size, item.purchase_packs)}
+                                </td>
                               </tr>
                             ))}
                             {purchRows.length === 0 && (
                               <tr>
-                                <td colSpan={2} className="py-8 text-center text-slate-400">No purchase items match filter.</td>
+                                <td colSpan={4} className="py-8 text-center text-slate-400">No purchase items match filter.</td>
                               </tr>
                             )}
                           </tbody>
@@ -1346,6 +1418,8 @@ export const CategoryUploadPage: React.FC = () => {
                             <tfoot className="bg-slate-900 text-white text-xs font-bold sticky bottom-0">
                               <tr>
                                 <td colSpan={2} className="py-2.5 px-3">Total ({purchRows.length} rows)</td>
+                                <td className="py-2.5 px-3 text-right font-mono text-amber-300">{formatNum(totalP)}</td>
+                                <td className="py-2.5 px-3"></td>
                               </tr>
                             </tfoot>
                           )}
@@ -1786,7 +1860,7 @@ export const CategoryUploadPage: React.FC = () => {
                               <tr>
                                 <th className="py-2.5 px-3">Food Item Name</th>
                                 <th className="py-2.5 px-3 text-right">Sales Qty</th>
-                                <th className="py-2.5 px-3 text-right">Sales Amt (₹)</th>
+                                <th className="py-2.5 px-3 text-right">Weight / Vol</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
@@ -1811,7 +1885,9 @@ export const CategoryUploadPage: React.FC = () => {
                                     </button>
                                   </td>
                                   <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{formatNum(item.sales_qty)}</td>
-                                  <td className="py-2.5 px-3 text-right font-semibold text-emerald-800">{formatAmt(getItemAmt(item, 'sales'))}</td>
+                                  <td className="py-2.5 px-3 text-right font-semibold text-blue-700 whitespace-nowrap">
+                                    {formatMeasureQty(item.sales_qty, item.size)}
+                                  </td>
                                 </tr>
                               ))}
                               {salesItems.length === 0 && (
@@ -1825,7 +1901,7 @@ export const CategoryUploadPage: React.FC = () => {
                                 <tr>
                                   <td className="py-2.5 px-3">Grand Total ({salesItems.length} items)</td>
                                   <td className="py-2.5 px-3 text-right font-mono text-emerald-300">{formatNum(totalS)}</td>
-                                  <td className="py-2.5 px-3 text-right font-mono text-emerald-200">{formatAmt(totalSAmt)}</td>
+                                  <td className="py-2.5 px-3"></td>
                                 </tr>
                               </tfoot>
                             )}
@@ -1849,7 +1925,7 @@ export const CategoryUploadPage: React.FC = () => {
                               <tr>
                                 <th className="py-2.5 px-3">Food Item Name</th>
                                 <th className="py-2.5 px-3 text-right">Purchase Qty</th>
-                                <th className="py-2.5 px-3 text-right">Purch Amt (₹)</th>
+                                <th className="py-2.5 px-3 text-right">Weight / Vol</th>
                                 <th className="py-2.5 px-3 text-right">Diff (P − S)</th>
                               </tr>
                             </thead>
@@ -1867,7 +1943,9 @@ export const CategoryUploadPage: React.FC = () => {
                                       <span>{item.name}</span>
                                     </td>
                                     <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_units)}</td>
-                                    <td className="py-2.5 px-3 text-right font-semibold text-amber-800">{formatAmt(getItemAmt(item, 'purchase'))}</td>
+                                    <td className="py-2.5 px-3 text-right font-semibold text-amber-800 whitespace-nowrap">
+                                      {formatMeasureQty(item.purchase_units, item.size, item.purchase_packs)}
+                                    </td>
                                     <td className={`py-2.5 px-3 text-right font-bold ${diff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
                                       {diff > 0 ? `+${formatNum(diff)}` : formatNum(diff)}
                                     </td>
@@ -1885,7 +1963,7 @@ export const CategoryUploadPage: React.FC = () => {
                                 <tr>
                                   <td className="py-2.5 px-3">Grand Total ({purchItems.length} items)</td>
                                   <td className="py-2.5 px-3 text-right font-mono text-amber-300">{formatNum(totalP)}</td>
-                                  <td className="py-2.5 px-3 text-right font-mono text-amber-200">{formatAmt(totalPAmt)}</td>
+                                  <td className="py-2.5 px-3"></td>
                                   <td className={`py-2.5 px-3 text-right font-mono ${diffQty >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
                                     {diffQty > 0 ? `+${formatNum(diffQty)}` : formatNum(diffQty)}
                                   </td>
