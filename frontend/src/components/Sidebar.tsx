@@ -67,16 +67,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => 
         })}
       </nav>
 
-      {/* Footer System Status */}
-      <div className="p-4 border-t border-slate-800 bg-slate-950/40">
-        <div className="flex items-center space-x-2.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <div className="text-xs">
-            <p className="text-slate-300 font-medium">Local Analytics Ready</p>
-            <p className="text-slate-400 text-[11px]">Upload Excel to inspect</p>
-          </div>
-        </div>
-      </div>
     </aside>
   );
 };
