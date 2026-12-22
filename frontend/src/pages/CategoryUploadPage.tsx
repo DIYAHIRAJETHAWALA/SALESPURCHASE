@@ -29,7 +29,7 @@ const isJunkItemName = (name: string): boolean => {
   const low = String(name || '').trim().toLowerCase();
   if (!low || isTotalRowLabel(low)) return true;
   if (/^col\s*\d+$/i.test(low)) return true;
-  if (['price', 'rate', 'mrp', 'total qty', 'total quantity', 'total count', 'sr no', 'sr. no', 's.no', 'sno'].includes(low)) {
+  if (['oil', 'price', 'rate', 'mrp', 'total qty', 'total quantity', 'total count', 'sr no', 'sr. no', 's.no', 'sno'].includes(low)) {
     return true;
   }
   return false;

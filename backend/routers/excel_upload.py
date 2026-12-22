@@ -410,7 +410,7 @@ def _parse_recipe_column_workbook(
                 else:
                     current_parent_vals = None
 
-            if not recipe_cell or _is_total_row(recipe_cell):
+            if not recipe_cell or _is_total_row(recipe_cell) or recipe_cell.strip().upper() == "OIL":
                 continue
 
             # Deduplicate identical repeated purchase rows (e.g. BROWN BUN repeated under each burger recipe)
