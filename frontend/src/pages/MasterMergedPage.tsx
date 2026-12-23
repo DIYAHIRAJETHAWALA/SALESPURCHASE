@@ -17,6 +17,90 @@ import {
   findMatchingRecipe,
 } from '../utils/recipeBom';
 
+interface RawMaterialRate {
+  rate: number; // ₹ per baseUnit (1g, 1ml, or 1pc)
+  baseUnit: 'g' | 'ml' | 'pcs';
+}
+
+const RAW_MATERIAL_RATES: Record<string, RawMaterialRate> = {
+  'BROWN BUN': { rate: 6, baseUnit: 'pcs' },
+  'BURGER BUN': { rate: 6, baseUnit: 'pcs' },
+  'VEG TIKKI': { rate: 6, baseUnit: 'pcs' },
+  'JAIN TIKKI': { rate: 6, baseUnit: 'pcs' },
+  'CHEESY PATTY': { rate: 20, baseUnit: 'pcs' },
+  'PIZZA BASE': { rate: 14, baseUnit: 'pcs' },
+  'PIZZA': { rate: 14, baseUnit: 'pcs' },
+  'GARLIC BREAD': { rate: 6.67, baseUnit: 'pcs' },
+  'SANDWICH BREAD': { rate: 11.25, baseUnit: 'pcs' },
+  'WHITE MAYO': { rate: 0.075, baseUnit: 'g' },
+  'TOM MAYO': { rate: 0.1, baseUnit: 'g' },
+  'TANDOORI MAYO': { rate: 0.12, baseUnit: 'g' },
+  'PERI PERI MAYO': { rate: 0.12, baseUnit: 'g' },
+  'CHATPATA MAYO': { rate: 0.12, baseUnit: 'g' },
+  'CHEESE MAYO': { rate: 0.225, baseUnit: 'g' },
+  'CHEEZY SPARED': { rate: 0.225, baseUnit: 'g' },
+  'CHEESY SPARED': { rate: 0.225, baseUnit: 'g' },
+  'CHEESY SPREAD': { rate: 0.225, baseUnit: 'g' },
+  'CHEESE SPRED': { rate: 0.225, baseUnit: 'g' },
+  'SCHEZWAN CHUTNETY': { rate: 0.4, baseUnit: 'g' },
+  'SCHEZWAN CHUTNEY': { rate: 0.4, baseUnit: 'g' },
+  'SCHEWAN CHUTNEY': { rate: 0.4, baseUnit: 'g' },
+  'SCHEZWAN CHATNI': { rate: 0.4, baseUnit: 'g' },
+  'SCHEZWAN CHUTANY': { rate: 0.4, baseUnit: 'g' },
+  'GREEN CHUTNEY': { rate: 0.075, baseUnit: 'g' },
+  'MOZZARELLA CHEESE': { rate: 0.3, baseUnit: 'g' },
+  'MOZZARLA CHEESE': { rate: 0.3, baseUnit: 'g' },
+  'FROZEN FRIES': { rate: 0.11, baseUnit: 'g' },
+  'FROZEEN FRIES': { rate: 0.11, baseUnit: 'g' },
+  'FRENCH FRIES': { rate: 0.11, baseUnit: 'g' },
+  'PERI PERI MASALA': { rate: 0.4, baseUnit: 'g' },
+  'PERI PERI SPRINKLE': { rate: 0.4, baseUnit: 'g' },
+  'CHOP ONION': { rate: 0.04, baseUnit: 'g' },
+  'CHOPED ONION': { rate: 0.04, baseUnit: 'g' },
+  'COPED CAPSICUM': { rate: 0.05, baseUnit: 'g' },
+  'CHOPPED CAPSICUM': { rate: 0.05, baseUnit: 'g' },
+  'OIL': { rate: 0.13, baseUnit: 'ml' },
+  'COFFEE POUCH': { rate: 52, baseUnit: 'pcs' },
+  'COLD CHOCOLATE': { rate: 45, baseUnit: 'pcs' },
+  'COFFEE': { rate: 0.5, baseUnit: 'g' },
+  'CHOCOLATE': { rate: 0.4, baseUnit: 'g' },
+  'COFFEE GLASS': { rate: 1.5, baseUnit: 'pcs' },
+  'PAPPER GLASS': { rate: 1.5, baseUnit: 'pcs' },
+  'PAPER STRAW': { rate: 0.3, baseUnit: 'pcs' },
+  'CORN': { rate: 0.12, baseUnit: 'g' },
+  'SWEET CORN': { rate: 0.12, baseUnit: 'g' },
+  'TANDOORI PANEER': { rate: 0.4, baseUnit: 'g' },
+  'PIZZA PUREE': { rate: 0.12, baseUnit: 'g' },
+};
+
+function calcAutoIngredientCost(ingName: string, qtyStr: string): string {
+  const cleanName = ingName.trim().toUpperCase().replace(/\s+/g, ' ');
+  const cleanQty = qtyStr.trim().toLowerCase();
+  if (!cleanName || !cleanQty) return '';
+
+  let spec = RAW_MATERIAL_RATES[cleanName];
+  if (!spec) {
+    for (const [k, v] of Object.entries(RAW_MATERIAL_RATES)) {
+      if (cleanName.includes(k) || k.includes(cleanName)) {
+        spec = v;
+        break;
+      }
+    }
+  }
+  if (!spec) return '';
+
+  const m = cleanQty.match(/^(\d+(?:\.\d+)?)\s*(kg|g|gm|gms|ml|l|ltr|pcs|pc|pic|pics)?$/i);
+  if (!m) return '';
+  let val = parseFloat(m[1]);
+  const unit = (m[2] || '').toLowerCase();
+
+  if (unit === 'kg' || unit === 'l' || unit === 'ltr') {
+    val *= 1000;
+  }
+  const cost = val * spec.rate;
+  return Number.isFinite(cost) ? cost.toFixed(2) : '';
+}
+
 interface MasterMergedPageProps {
   onSelectOutlet: (outletId: number) => void;
 }
@@ -60,8 +144,8 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
   const [recSize, setRecSize] = useState<string>('Standard');
   const [recSalePrice, setRecSalePrice] = useState<string>('');
   const [recMakingOverride, setRecMakingOverride] = useState<string>('');
-  const [recIngredients, setRecIngredients] = useState<Array<{ name: string; cost: string }>>([
-    { name: '', cost: '' },
+  const [recIngredients, setRecIngredients] = useState<Array<{ name: string; qty: string; cost: string }>>([
+    { name: '', qty: '', cost: '' },
   ]);
   const [modalRecipe, setModalRecipe] = useState<{
     recipe: RecipeBomItem | null;
@@ -143,7 +227,10 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
     if (!cleanName) return;
     const cleanIngs = recIngredients
       .filter((ing) => ing.name.trim() !== '')
-      .map((ing) => ({ name: ing.name.trim(), cost: parseFloat(ing.cost) || 0 }));
+      .map((ing) => ({
+        name: ing.qty.trim() ? `${ing.name.trim()} (${ing.qty.trim()})` : ing.name.trim(),
+        cost: parseFloat(ing.cost) || 0,
+      }));
     const ingSum = cleanIngs.reduce((s, i) => s + i.cost, 0);
     const makingCost = recMakingOverride.trim() !== '' ? parseFloat(recMakingOverride) || 0 : ingSum;
     const salePrice = parseFloat(recSalePrice) || 0;
@@ -175,7 +262,7 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
     setRecSize('Standard');
     setRecSalePrice('');
     setRecMakingOverride('');
-    setRecIngredients([{ name: '', cost: '' }]);
+    setRecIngredients([{ name: '', qty: '', cost: '' }]);
     setShowAddRecipe(false);
   };
 
@@ -190,8 +277,15 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
     );
     setRecIngredients(
       item.ingredients.length > 0
-        ? item.ingredients.map((i) => ({ name: i.name, cost: String(i.cost || '') }))
-        : [{ name: '', cost: '' }]
+        ? item.ingredients.map((i) => {
+            const m = i.name.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+            return {
+              name: m ? m[1].trim() : i.name,
+              qty: m ? m[2].trim() : '',
+              cost: String(i.cost || ''),
+            };
+          })
+        : [{ name: '', qty: '', cost: '' }]
     );
     setShowAddRecipe(true);
   };
@@ -779,29 +873,58 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-[11px] font-bold uppercase text-slate-600">
-                    Ingredients (Raw Materials &amp; Cost per Unit)
+                    Ingredients (Raw Material + Grams / Qty → Auto Cost ₹)
                   </label>
                   <button
                     type="button"
-                    onClick={() => setRecIngredients((prev) => [...prev, { name: '', cost: '' }])}
+                    onClick={() => setRecIngredients((prev) => [...prev, { name: '', qty: '', cost: '' }])}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-blue-300 text-blue-700 text-[11px] font-bold hover:bg-blue-50"
                   >
                     <Plus className="w-3 h-3" /> Add Ingredient
                   </button>
                 </div>
+                <datalist id="raw-material-rate-options">
+                  {Object.keys(RAW_MATERIAL_RATES).map((rm) => (
+                    <option key={rm} value={rm} />
+                  ))}
+                </datalist>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                   {recIngredients.map((ing, iIdx) => (
                     <div key={iIdx} className="flex items-center gap-2 bg-white p-2 rounded-lg border border-slate-200">
                       <input
                         type="text"
+                        list="raw-material-rate-options"
                         value={ing.name}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const nextName = e.target.value;
+                          const autoCost = calcAutoIngredientCost(nextName, ing.qty);
                           setRecIngredients((prev) =>
-                            prev.map((row, idx) => (idx === iIdx ? { ...row, name: e.target.value } : row))
-                          )
-                        }
-                        placeholder="Ingredient (e.g. BROWN BUN, VEG TIKKI 1pc)"
-                        className="flex-1 px-2.5 py-1.5 text-xs border border-slate-200 rounded outline-none focus:border-blue-500"
+                            prev.map((row, idx) =>
+                              idx === iIdx
+                                ? { ...row, name: nextName, cost: autoCost !== '' ? autoCost : row.cost }
+                                : row
+                            )
+                          );
+                        }}
+                        placeholder="Raw Material (e.g. WHITE MAYO)"
+                        className="flex-1 min-w-0 px-2.5 py-1.5 text-xs border border-slate-200 rounded outline-none focus:border-blue-500"
+                      />
+                      <input
+                        type="text"
+                        value={ing.qty}
+                        onChange={(e) => {
+                          const nextQty = e.target.value;
+                          const autoCost = calcAutoIngredientCost(ing.name, nextQty);
+                          setRecIngredients((prev) =>
+                            prev.map((row, idx) =>
+                              idx === iIdx
+                                ? { ...row, qty: nextQty, cost: autoCost !== '' ? autoCost : row.cost }
+                                : row
+                            )
+                          );
+                        }}
+                        placeholder="Qty (20g, 1)"
+                        className="w-24 px-2 py-1.5 text-xs border border-slate-200 rounded outline-none focus:border-blue-500 text-center font-semibold"
                       />
                       <input
                         type="number"
@@ -813,8 +936,8 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
                             prev.map((row, idx) => (idx === iIdx ? { ...row, cost: e.target.value } : row))
                           )
                         }
-                        placeholder="Cost ₹"
-                        className="w-24 px-2.5 py-1.5 text-xs border border-slate-200 rounded outline-none focus:border-blue-500 text-right"
+                        placeholder="Auto ₹"
+                        className="w-20 px-2 py-1.5 text-xs border border-slate-200 rounded outline-none focus:border-blue-500 text-right font-bold text-rose-700"
                       />
                       {recIngredients.length > 1 && (
                         <button
