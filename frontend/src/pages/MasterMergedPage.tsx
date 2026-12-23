@@ -14,7 +14,6 @@ import { RecipeModal } from '../components/RecipeModal';
 import { DEFAULT_OUTLETS } from '../utils/defaultOutlets';
 import {
   RecipeBomItem,
-  DEFAULT_RECIPE_BOM,
   findMatchingRecipe,
 } from '../utils/recipeBom';
 
@@ -117,13 +116,7 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
   );
 
   const bomItems = useMemo<RecipeBomItem[]>(() => {
-    const base = uploadedBomDataset?.recipe_bom?.length
-      ? uploadedBomDataset.recipe_bom
-      : dbRecipeBom.length > 0
-      ? dbRecipeBom
-      : hideDbTotals
-      ? []
-      : DEFAULT_RECIPE_BOM;
+    const base = uploadedBomDataset?.recipe_bom?.length ? uploadedBomDataset.recipe_bom : [];
     if (manualRecipes.length === 0) return base;
     const manualMap = new Map(manualRecipes.map((r) => [r.name.toLowerCase().trim(), r]));
     const merged = [...manualRecipes];
@@ -133,7 +126,7 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
       }
     }
     return merged;
-  }, [uploadedBomDataset, dbRecipeBom, hideDbTotals, manualRecipes]);
+  }, [uploadedBomDataset, manualRecipes]);
 
   const persistManualRecipes = (next: RecipeBomItem[]) => {
     setManualRecipes(next);
@@ -922,6 +915,13 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
+              {filteredRecipes.length === 0 && (
+                <tr>
+                  <td colSpan={9} className="py-10 px-4 text-center text-slate-400">
+                    No manual recipes added yet. Click <strong className="text-blue-600">+ Add Recipe</strong> above to add your food items and recipes.
+                  </td>
+                </tr>
+              )}
               {filteredRecipes.map((item, idx) => {
                 const isManual = manualRecipes.some(
                   (mr) => mr.name.toLowerCase().trim() === item.name.toLowerCase().trim()
