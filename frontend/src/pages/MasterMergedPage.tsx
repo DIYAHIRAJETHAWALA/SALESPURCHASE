@@ -301,9 +301,9 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
   }, [datasets, bomItems, coreItemsOnly]);
 
   const hasUploadedExcel = excelRows.length > 0;
-  const useExcelFallback = hasUploadedExcel || hideDbTotals;
+  const useExcelFallback = true;
 
-  // Unique outlets list for dropdown
+  // Unique outlets list for dropdown (only from uploaded Excels, never stale DB)
   const outletOptions = useMemo<string[]>(() => {
     const seen = new Map<string, string>();
     if (hasUploadedExcel) {
@@ -313,30 +313,23 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
       }
       return Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
     }
-    if (hideDbTotals) return [];
-    for (const o of dbOutlets) {
-      seen.set(normalizeOutletStr(o.official_name), o.official_name);
-    }
-    return Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
-  }, [dbOutlets, excelRows, hasUploadedExcel, hideDbTotals]);
+    return [];
+  }, [excelRows, hasUploadedExcel]);
 
   const data = useMemo<MasterMergedResponse | null>(() => {
-    if (!useExcelFallback) return dbData;
-
     if (excelRows.length === 0) {
-      if (uploadedBomDataset?.recipe_bom?.length) {
-        const items = uploadedBomDataset.recipe_bom;
-        const totSale = items.reduce((s, r) => s + (r.sale_price || 0), 0);
-        const totMaking = items.reduce((s, r) => s + (r.making_cost || 0), 0);
+      if (bomItems.length > 0) {
+        const totSale = bomItems.reduce((s, r) => s + (r.sale_price || 0), 0);
+        const totMaking = bomItems.reduce((s, r) => s + (r.making_cost || 0), 0);
         return {
-          total: items.length,
+          total: bomItems.length,
           page: 1,
           limit: pageSize,
           total_sales_amount: totSale,
           total_purchase_amount: totMaking,
           total_variance_amount: totSale - totMaking,
-          total_sales_qty: items.length,
-          total_purchase_qty: items.length,
+          total_sales_qty: bomItems.length,
+          total_purchase_qty: bomItems.length,
           rows: [],
         };
       }
