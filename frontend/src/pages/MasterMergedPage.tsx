@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   FileSpreadsheet, Search, ArrowUpDown, Filter,
-  Store, Upload, Utensils, Trash2
+  Store, Upload, Utensils, Trash2, Plus, X, Edit3
 } from 'lucide-react';
 import { fetchMasterMergedTable, fetchOutletsList } from '../api';
 import { MasterMergedRow, MasterMergedResponse, Outlet } from '../types';
@@ -47,6 +47,23 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
   const [recipeSearch, setRecipeSearch] = useState<string>('');
   const [recipeOutlet, setRecipeOutlet] = useState<string>('');
   const [hideDbTotals, setHideDbTotals] = useState<boolean>(false);
+  const [manualRecipes, setManualRecipes] = useState<RecipeBomItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('sppro_manual_recipes_v1');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [showAddRecipe, setShowAddRecipe] = useState<boolean>(false);
+  const [recCategory, setRecCategory] = useState<string>('Beverages');
+  const [recName, setRecName] = useState<string>('');
+  const [recSize, setRecSize] = useState<string>('Standard');
+  const [recSalePrice, setRecSalePrice] = useState<string>('');
+  const [recMakingOverride, setRecMakingOverride] = useState<string>('');
+  const [recIngredients, setRecIngredients] = useState<Array<{ name: string; cost: string }>>([
+    { name: '', cost: '' },
+  ]);
   const [modalRecipe, setModalRecipe] = useState<{
     recipe: RecipeBomItem | null;
     clickedItemName?: string;
@@ -100,10 +117,91 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
   );
 
   const bomItems = useMemo<RecipeBomItem[]>(() => {
-    if (uploadedBomDataset?.recipe_bom?.length) return uploadedBomDataset.recipe_bom;
-    if (dbRecipeBom.length > 0) return dbRecipeBom;
-    return hideDbTotals ? [] : DEFAULT_RECIPE_BOM;
-  }, [uploadedBomDataset, dbRecipeBom, hideDbTotals]);
+    const base = uploadedBomDataset?.recipe_bom?.length
+      ? uploadedBomDataset.recipe_bom
+      : dbRecipeBom.length > 0
+      ? dbRecipeBom
+      : hideDbTotals
+      ? []
+      : DEFAULT_RECIPE_BOM;
+    if (manualRecipes.length === 0) return base;
+    const manualMap = new Map(manualRecipes.map((r) => [r.name.toLowerCase().trim(), r]));
+    const merged = [...manualRecipes];
+    for (const item of base) {
+      if (!manualMap.has(item.name.toLowerCase().trim())) {
+        merged.push(item);
+      }
+    }
+    return merged;
+  }, [uploadedBomDataset, dbRecipeBom, hideDbTotals, manualRecipes]);
+
+  const persistManualRecipes = (next: RecipeBomItem[]) => {
+    setManualRecipes(next);
+    try {
+      localStorage.setItem('sppro_manual_recipes_v1', JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+  };
+
+  const handleSaveManualRecipe = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = recName.trim();
+    if (!cleanName) return;
+    const cleanIngs = recIngredients
+      .filter((ing) => ing.name.trim() !== '')
+      .map((ing) => ({ name: ing.name.trim(), cost: parseFloat(ing.cost) || 0 }));
+    const ingSum = cleanIngs.reduce((s, i) => s + i.cost, 0);
+    const makingCost = recMakingOverride.trim() !== '' ? parseFloat(recMakingOverride) || 0 : ingSum;
+    const salePrice = parseFloat(recSalePrice) || 0;
+    const profit = salePrice - makingCost;
+    const marginPct = salePrice > 0 ? (profit * 100) / salePrice : 0;
+    const rmPct = salePrice > 0 ? (makingCost * 100) / salePrice : 0;
+
+    const newItem: RecipeBomItem = {
+      name: cleanName,
+      category: recCategory,
+      size: recSize.trim() || 'Standard',
+      cheese: 'Standard',
+      ingredients: cleanIngs,
+      making_cost: Math.round(makingCost * 100) / 100,
+      sale_price: Math.round(salePrice * 100) / 100,
+      profit: Math.round(profit * 100) / 100,
+      rm_pct: Math.round(rmPct * 100) / 100,
+      margin_pct: Math.round(marginPct * 100) / 100,
+      classification: marginPct >= 48 ? 'High Margin' : marginPct <= 35 ? 'Low Margin' : 'Medium Margin',
+      is_combo: recCategory === 'Combos',
+    };
+
+    const next = [
+      newItem,
+      ...manualRecipes.filter((r) => r.name.toLowerCase().trim() !== cleanName.toLowerCase()),
+    ];
+    persistManualRecipes(next);
+    setRecName('');
+    setRecSize('Standard');
+    setRecSalePrice('');
+    setRecMakingOverride('');
+    setRecIngredients([{ name: '', cost: '' }]);
+    setShowAddRecipe(false);
+  };
+
+  const handleEditRecipe = (item: RecipeBomItem) => {
+    setRecCategory(item.category || 'Beverages');
+    setRecName(item.name);
+    setRecSize(item.size || 'Standard');
+    setRecSalePrice(String(item.sale_price || ''));
+    const ingSum = item.ingredients.reduce((s, i) => s + (i.cost || 0), 0);
+    setRecMakingOverride(
+      Math.abs(ingSum - (item.making_cost || 0)) > 0.01 ? String(item.making_cost || '') : ''
+    );
+    setRecIngredients(
+      item.ingredients.length > 0
+        ? item.ingredients.map((i) => ({ name: i.name, cost: String(i.cost || '') }))
+        : [{ name: '', cost: '' }]
+    );
+    setShowAddRecipe(true);
+  };
 
   // Build rows from uploaded Excel/CSV files when DB has no rows
   const excelRows = useMemo<MasterMergedRow[]>(() => {
@@ -575,6 +673,15 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
+            <button
+              type="button"
+              onClick={() => setShowAddRecipe((v) => !v)}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Recipe</span>
+            </button>
+
             <select
               value={recipeOutlet}
               onChange={(e) => setRecipeOutlet(e.target.value)}
@@ -600,6 +707,187 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
             </div>
           </div>
         </div>
+
+        {/* Manual Recipe Add / Edit Form */}
+        {showAddRecipe && (() => {
+          const ingSum = recIngredients.reduce((s, i) => s + (parseFloat(i.cost) || 0), 0);
+          const makingVal = recMakingOverride.trim() !== '' ? parseFloat(recMakingOverride) || 0 : ingSum;
+          const saleVal = parseFloat(recSalePrice) || 0;
+          const profitVal = saleVal - makingVal;
+          const marginVal = saleVal > 0 ? (profitVal * 100) / saleVal : 0;
+          return (
+            <form
+              onSubmit={handleSaveManualRecipe}
+              className="p-5 bg-blue-50/70 border-b border-blue-200 space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <Utensils className="w-4 h-4 text-blue-600" />
+                  Add / Edit Food &amp; Beverage Recipe
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowAddRecipe(false)}
+                  className="text-slate-400 hover:text-slate-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Category *</label>
+                  <select
+                    value={recCategory}
+                    onChange={(e) => setRecCategory(e.target.value)}
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-blue-500 font-semibold"
+                  >
+                    <option value="Beverages">Beverages</option>
+                    <option value="Burgers">Burgers</option>
+                    <option value="Pizzas">Pizzas</option>
+                    <option value="French Fries">French Fries</option>
+                    <option value="Sandwiches">Sandwiches</option>
+                    <option value="Garlic Bread">Garlic Bread</option>
+                    <option value="Combos">Combos</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                    Food / Beverage Item *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={recName}
+                    onChange={(e) => setRecName(e.target.value)}
+                    placeholder="e.g. COLD COFFEE 25"
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-blue-500 font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Size / Variant</label>
+                  <input
+                    type="text"
+                    value={recSize}
+                    onChange={(e) => setRecSize(e.target.value)}
+                    placeholder="e.g. Small (250ml)"
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Sale Price (₹) *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    required
+                    value={recSalePrice}
+                    onChange={(e) => setRecSalePrice(e.target.value)}
+                    placeholder="e.g. 25"
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-blue-500 font-semibold"
+                  />
+                </div>
+              </div>
+
+              {/* Ingredients / Raw Materials */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-bold uppercase text-slate-600">
+                    Ingredients (Raw Materials &amp; Cost per Unit)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setRecIngredients((prev) => [...prev, { name: '', cost: '' }])}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-blue-300 text-blue-700 text-[11px] font-bold hover:bg-blue-50"
+                  >
+                    <Plus className="w-3 h-3" /> Add Ingredient
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {recIngredients.map((ing, iIdx) => (
+                    <div key={iIdx} className="flex items-center gap-2 bg-white p-2 rounded-lg border border-slate-200">
+                      <input
+                        type="text"
+                        value={ing.name}
+                        onChange={(e) =>
+                          setRecIngredients((prev) =>
+                            prev.map((row, idx) => (idx === iIdx ? { ...row, name: e.target.value } : row))
+                          )
+                        }
+                        placeholder="Ingredient (e.g. BROWN BUN, VEG TIKKI 1pc)"
+                        className="flex-1 px-2.5 py-1.5 text-xs border border-slate-200 rounded outline-none focus:border-blue-500"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={ing.cost}
+                        onChange={(e) =>
+                          setRecIngredients((prev) =>
+                            prev.map((row, idx) => (idx === iIdx ? { ...row, cost: e.target.value } : row))
+                          )
+                        }
+                        placeholder="Cost ₹"
+                        className="w-24 px-2.5 py-1.5 text-xs border border-slate-200 rounded outline-none focus:border-blue-500 text-right"
+                      />
+                      {recIngredients.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setRecIngredients((prev) => prev.filter((_, idx) => idx !== iIdx))}
+                          className="p-1 text-slate-400 hover:text-red-600"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Live Making / Sale / Profit / Margin Preview + Save */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-blue-200">
+                <div className="flex flex-wrap items-center gap-4 text-xs">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-bold text-slate-600">Making (₹):</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={recMakingOverride}
+                      onChange={(e) => setRecMakingOverride(e.target.value)}
+                      placeholder={ingSum.toFixed(2)}
+                      className="w-24 px-2 py-1 text-xs bg-white border border-slate-300 rounded font-bold text-rose-700 text-right"
+                    />
+                  </div>
+                  <span className="font-bold text-slate-700">
+                    Sale: <span className="text-slate-900">₹{saleVal.toFixed(2)}</span>
+                  </span>
+                  <span className="font-bold text-slate-700">
+                    Profit: <span className="text-emerald-700">₹{profitVal.toFixed(2)}</span>
+                  </span>
+                  <span className="font-bold text-slate-700">
+                    Margin %: <span className="text-blue-700">{marginVal.toFixed(1)}%</span>
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddRecipe(false)}
+                    className="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-1.5 text-xs font-bold text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+                  >
+                    Save Recipe
+                  </button>
+                </div>
+              </div>
+            </form>
+          );
+        })()}
 
         <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto">
           {recipeCategories.map((cat) => (
@@ -630,10 +918,14 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
                 <th className="py-2.5 px-4 text-right">Sale (₹)</th>
                 <th className="py-2.5 px-4 text-right">Profit (₹)</th>
                 <th className="py-2.5 px-4 text-center">Margin %</th>
+                <th className="py-2.5 px-3 text-center">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredRecipes.map((item, idx) => {
+                const isManual = manualRecipes.some(
+                  (mr) => mr.name.toLowerCase().trim() === item.name.toLowerCase().trim()
+                );
                 const m = outletMetricsMap.get(item.name) || {
                   qtySold: 0,
                   making: item.making_cost,
@@ -675,6 +967,37 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
                     </td>
                     <td className="py-2.5 px-4 text-center font-extrabold text-blue-700 tabular-nums">
                       {m.marginPct.toFixed(1)}%
+                    </td>
+                    <td
+                      className="py-2.5 px-3 text-center"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleEditRecipe(item)}
+                          className="p-1 rounded hover:bg-blue-100 text-slate-500 hover:text-blue-700"
+                          title="Edit Recipe"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        {isManual && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              persistManualRecipes(
+                                manualRecipes.filter(
+                                  (mr) => mr.name.toLowerCase().trim() !== item.name.toLowerCase().trim()
+                                )
+                              )
+                            }
+                            className="p-1 rounded hover:bg-red-100 text-slate-500 hover:text-red-600"
+                            title="Delete Manual Recipe"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );
