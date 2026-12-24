@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   FileSpreadsheet, Search, ArrowUpDown, Filter,
-  Store, Upload, Utensils, Trash2, Plus, X, Edit3
+  Store, Upload, Utensils, Trash2, Plus, X, Edit3, ShoppingCart, CheckCircle2
 } from 'lucide-react';
 import { fetchMasterMergedTable, fetchOutletsList } from '../api';
 import { MasterMergedRow, MasterMergedResponse, Outlet } from '../types';
@@ -235,6 +235,98 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
     } catch {
       // ignore storage errors
     }
+  };
+
+  const [factoryCart, setFactoryCart] = useState<FactoryOrderRow[]>(() => {
+    try {
+      const saved = localStorage.getItem('sppro_factory_cart_v1');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [placedOrders, setPlacedOrders] = useState<
+    Array<{ id: string; date: string; franchise: string; items: FactoryOrderRow[]; totalAmt: number; totalLots: number }>
+  >(() => {
+    try {
+      const saved = localStorage.getItem('sppro_placed_factory_orders_v1');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [checkoutItems, setCheckoutItems] = useState<FactoryOrderRow[] | null>(null);
+  const [cartNotice, setCartNotice] = useState<string | null>(null);
+
+  const persistCart = (next: FactoryOrderRow[]) => {
+    setFactoryCart(next);
+    try {
+      localStorage.setItem('sppro_factory_cart_v1', JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleAddActiveToCart = () => {
+    const active = factoryOrders.filter((r) => r.lots > 0);
+    if (active.length === 0) {
+      setCartNotice('Increase Lots Ordered (+ button) on at least 1 raw material first.');
+      setTimeout(() => setCartNotice(null), 3500);
+      return;
+    }
+    const next = [...factoryCart];
+    for (const item of active) {
+      const idx = next.findIndex(
+        (c) =>
+          c.material.toUpperCase() === item.material.toUpperCase() &&
+          c.franchise.toLowerCase() === item.franchise.toLowerCase()
+      );
+      if (idx >= 0) {
+        next[idx] = { ...next[idx], lots: next[idx].lots + item.lots };
+      } else {
+        next.push({ ...item, id: `cart-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` });
+      }
+    }
+    persistCart(next);
+    setCartNotice(`Added ${active.length} item(s) to Cart!`);
+    setTimeout(() => setCartNotice(null), 3500);
+  };
+
+  const handleBuyNow = (source: 'table' | 'cart') => {
+    const items = source === 'cart' ? factoryCart : factoryOrders.filter((r) => r.lots > 0);
+    if (items.length === 0) {
+      setCartNotice('Select at least 1 lot before clicking Buy Now.');
+      setTimeout(() => setCartNotice(null), 3500);
+      return;
+    }
+    setCheckoutItems(items);
+  };
+
+  const handleConfirmPlaceOrder = () => {
+    if (!checkoutItems || checkoutItems.length === 0) return;
+    const totalAmt = checkoutItems.reduce((s, r) => s + r.ratePerLot * r.lots, 0);
+    const totalLots = checkoutItems.reduce((s, r) => s + r.lots, 0);
+    const franchise = checkoutItems[0]?.franchise || 'All Franchises';
+    const orderRecord = {
+      id: `ORD-${Date.now().toString().slice(-6)}`,
+      date: new Date().toLocaleString(),
+      franchise,
+      items: checkoutItems,
+      totalAmt,
+      totalLots,
+    };
+    const nextPlaced = [orderRecord, ...placedOrders];
+    setPlacedOrders(nextPlaced);
+    try {
+      localStorage.setItem('sppro_placed_factory_orders_v1', JSON.stringify(nextPlaced));
+    } catch {
+      // ignore
+    }
+    persistCart([]);
+    persistFactoryOrders(buildDefaultFactoryOrders(facFranchise.trim() || 'All Franchises'));
+    setCheckoutItems(null);
+    setCartNotice(`Order ${orderRecord.id} placed successfully for ₹${totalAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}!`);
+    setTimeout(() => setCartNotice(null), 5000);
   };
   const [modalRecipe, setModalRecipe] = useState<{
     recipe: RecipeBomItem | null;
@@ -1334,23 +1426,215 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
             </tbody>
             <tfoot className="bg-slate-900 text-white text-xs font-bold">
               <tr>
-                <td colSpan={4} className="py-2.5 px-4">
+                <td colSpan={4} className="py-3 px-4">
                   Grand Total ({factoryOrders.filter((r) => r.lots > 0).length} active / {factoryOrders.length} items)
                 </td>
-                <td className="py-2.5 px-4 text-center font-mono text-amber-300">
+                <td className="py-3 px-4 text-center font-mono text-amber-300">
                   {factoryOrders.reduce((s, r) => s + r.lots, 0)} lots
                 </td>
-                <td className="py-2.5 px-4"></td>
-                <td className="py-2.5 px-4 text-right font-mono text-emerald-300">
-                  ₹{factoryOrders
-                    .reduce((s, r) => s + r.ratePerLot * r.lots, 0)
-                    .toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                <td className="py-3 px-4 text-right font-mono text-emerald-300" colSpan={2}>
+                  <div className="flex flex-wrap items-center justify-end gap-3">
+                    <span className="text-sm">
+                      ₹{factoryOrders
+                        .reduce((s, r) => s + r.ratePerLot * r.lots, 0)
+                        .toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleAddActiveToCart}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-sm transition-colors"
+                    >
+                      <ShoppingCart className="w-3.5 h-3.5" />
+                      <span>Add to Cart{factoryCart.length > 0 ? ` (${factoryCart.length})` : ''}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleBuyNow('table')}
+                      className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs shadow-sm transition-colors"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Buy Now</span>
+                    </button>
+                  </div>
                 </td>
               </tr>
             </tfoot>
           </table>
         </div>
+
+        {cartNotice && (
+          <div className="mx-5 my-3 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{cartNotice}</span>
+          </div>
+        )}
+
+        {/* Active Cart Summary */}
+        {factoryCart.length > 0 && (
+          <div className="p-5 bg-amber-50/50 border-t border-amber-200 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <ShoppingCart className="w-4 h-4 text-amber-600" />
+                <span>Factory Purchase Cart ({factoryCart.length} items • {factoryCart.reduce((s, r) => s + r.lots, 0)} lots)</span>
+              </h3>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => persistCart([])}
+                  className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 hover:bg-slate-50 text-xs font-bold"
+                >
+                  Clear Cart
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleBuyNow('cart')}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>
+                    Buy Now (₹
+                    {factoryCart
+                      .reduce((s, r) => s + r.ratePerLot * r.lots, 0)
+                      .toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    )
+                  </span>
+                </button>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {factoryCart.map((c) => (
+                <div
+                  key={c.id}
+                  className="flex items-center gap-2 px-3 py-1.5 bg-white border border-amber-200 rounded-lg text-xs"
+                >
+                  <span className="font-bold text-slate-900">{c.material}</span>
+                  <span className="text-blue-700 font-semibold">{formatTotalLotQty(c.lotSize, c.unit, c.lots)}</span>
+                  <span className="text-emerald-700 font-bold">
+                    ₹{(c.ratePerLot * c.lots).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => persistCart(factoryCart.filter((x) => x.id !== c.id))}
+                    className="text-slate-400 hover:text-red-600"
+                    title="Remove from Cart"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Placed Orders History */}
+        {placedOrders.length > 0 && (
+          <div className="p-5 bg-emerald-50/40 border-t border-emerald-200 space-y-2.5">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
+              Confirmed Factory Orders ({placedOrders.length})
+            </h3>
+            <div className="space-y-2">
+              {placedOrders.slice(0, 5).map((ord) => (
+                <div
+                  key={ord.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-white border border-emerald-200 rounded-xl text-xs"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-extrabold">{ord.id}</span>
+                    <span className="font-bold text-blue-700">{ord.franchise}</span>
+                    <span className="text-slate-400">• {ord.date}</span>
+                    <span className="text-slate-600">
+                      ({ord.items.length} items, {ord.totalLots} lots)
+                    </span>
+                  </div>
+                  <span className="font-extrabold text-emerald-700 text-sm">
+                    ₹{ord.totalAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* Buy Now Checkout Modal */}
+      {checkoutItems && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setCheckoutItems(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-slate-900 px-6 py-4 text-white flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-extrabold flex items-center gap-2">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                  <span>Confirm Factory Raw Material Order</span>
+                </h3>
+                <p className="text-xs text-slate-300 mt-0.5">
+                  Franchise: <strong className="text-white">{checkoutItems[0]?.franchise || 'All Franchises'}</strong>
+                </p>
+              </div>
+              <button type="button" onClick={() => setCheckoutItems(null)} className="text-slate-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 max-h-[60vh] overflow-y-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-100 text-slate-700 font-bold uppercase text-[11px] border-b border-slate-200">
+                  <tr>
+                    <th className="py-2 px-3">Raw Material</th>
+                    <th className="py-2 px-3 text-center">Lots</th>
+                    <th className="py-2 px-3 text-right">Total Qty</th>
+                    <th className="py-2 px-3 text-right">Amount (₹)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {checkoutItems.map((it) => (
+                    <tr key={it.id}>
+                      <td className="py-2 px-3 font-bold text-slate-900">{it.material}</td>
+                      <td className="py-2 px-3 text-center font-semibold text-amber-700">{it.lots}</td>
+                      <td className="py-2 px-3 text-right font-bold text-blue-700">
+                        {formatTotalLotQty(it.lotSize, it.unit, it.lots)}
+                      </td>
+                      <td className="py-2 px-3 text-right font-bold text-emerald-700">
+                        ₹{(it.ratePerLot * it.lots).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-sm font-bold text-slate-800">
+                Grand Total:{' '}
+                <span className="text-emerald-700 font-extrabold text-lg">
+                  ₹{checkoutItems
+                    .reduce((s, r) => s + r.ratePerLot * r.lots, 0)
+                    .toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCheckoutItems(null)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmPlaceOrder}
+                  className="px-5 py-2 text-xs font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm"
+                >
+                  Confirm &amp; Place Order
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {modalRecipe && (() => {
         const m = modalRecipe.recipe ? outletMetricsMap.get(modalRecipe.recipe.name) : undefined;
