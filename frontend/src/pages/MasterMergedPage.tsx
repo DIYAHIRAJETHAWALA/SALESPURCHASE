@@ -1529,11 +1529,27 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
         {/* Placed Orders History */}
         {placedOrders.length > 0 && (
           <div className="p-5 bg-emerald-50/40 border-t border-emerald-200 space-y-2.5">
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
-              Confirmed Factory Orders ({placedOrders.length})
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
+                Confirmed Factory Orders ({placedOrders.length})
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setPlacedOrders([]);
+                  try {
+                    localStorage.setItem('sppro_placed_factory_orders_v1', '[]');
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-bold"
+              >
+                Clear All Orders
+              </button>
+            </div>
             <div className="space-y-2">
-              {placedOrders.slice(0, 5).map((ord) => (
+              {placedOrders.slice(0, 10).map((ord) => (
                 <div
                   key={ord.id}
                   className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-white border border-emerald-200 rounded-xl text-xs"
@@ -1546,9 +1562,27 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
                       ({ord.items.length} items, {ord.totalLots} lots)
                     </span>
                   </div>
-                  <span className="font-extrabold text-emerald-700 text-sm">
-                    ₹{ord.totalAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <span className="font-extrabold text-emerald-700 text-sm">
+                      ₹{ord.totalAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = placedOrders.filter((x) => x.id !== ord.id);
+                        setPlacedOrders(next);
+                        try {
+                          localStorage.setItem('sppro_placed_factory_orders_v1', JSON.stringify(next));
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      className="p-1.5 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 transition-colors"
+                      title="Delete Order"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
