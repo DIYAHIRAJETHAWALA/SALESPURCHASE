@@ -116,28 +116,47 @@ interface UploadedDataContextValue {
 
 const UploadedDataContext = createContext<UploadedDataContextValue | undefined>(undefined);
 
+const LS_KEY = 'sppro_uploaded_datasets_v1';
+
 export const UploadedDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [datasets, setDatasets] = useState<UploadResult[]>([]);
-  const [hydrated, setHydrated] = useState(false);
+  const [datasets, setDatasetsState] = useState<UploadResult[]>(() => {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return [];
+  });
 
   useEffect(() => {
     let active = true;
     idbLoadDatasets().then((stored) => {
       if (!active) return;
       if (stored && stored.length > 0) {
-        setDatasets((prev) => (prev.length > 0 ? prev : stored));
+        setDatasetsState((prev) => (prev.length > 0 ? prev : stored));
       }
-      setHydrated(true);
     });
     return () => {
       active = false;
     };
   }, []);
 
-  useEffect(() => {
-    if (!hydrated) return;
-    idbSaveDatasets(datasets);
-  }, [datasets, hydrated]);
+  const setDatasets: React.Dispatch<React.SetStateAction<UploadResult[]>> = (action) => {
+    setDatasetsState((prev) => {
+      const next = typeof action === 'function' ? (action as (p: UploadResult[]) => UploadResult[])(prev) : action;
+      try {
+        localStorage.setItem(LS_KEY, JSON.stringify(next));
+      } catch {
+        // If payload exceeds localStorage 5MB quota, IndexedDB below still stores it
+      }
+      idbSaveDatasets(next);
+      return next;
+    });
+  };
 
   return (
     <UploadedDataContext.Provider value={{ datasets, setDatasets }}>
