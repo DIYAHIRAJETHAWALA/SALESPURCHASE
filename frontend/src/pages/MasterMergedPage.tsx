@@ -700,39 +700,6 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
         </div>
       </div>
 
-      {/* Aggregate KPI Strip */}
-      {data && (
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <div className="p-3 bg-slate-50 rounded-lg">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Rows</p>
-            <p className="text-lg font-bold text-slate-800 mt-0.5">{data.total.toLocaleString()}</p>
-            <p className="text-[11px] text-slate-400">Outlet x Item pairs</p>
-          </div>
-          <div className="p-3 bg-emerald-50/60 rounded-lg border border-emerald-100">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Total Sales Value</p>
-            <p className="text-lg font-bold text-emerald-800 mt-0.5">{formatCurrency(data.total_sales_amount)}</p>
-            <p className="text-[11px] text-emerald-600 font-medium">{data.total_sales_qty.toLocaleString()} units</p>
-          </div>
-          <div className="p-3 bg-purple-50/60 rounded-lg border border-purple-100">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-purple-700">Total Purchase Value</p>
-            <p className="text-lg font-bold text-purple-800 mt-0.5">{formatCurrency(data.total_purchase_amount)}</p>
-            <p className="text-[11px] text-purple-600 font-medium">{data.total_purchase_qty.toLocaleString()} units</p>
-          </div>
-          <div className="p-3 bg-blue-50/60 rounded-lg border border-blue-100">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-blue-700">Net Variance (S - P)</p>
-            <p className={`text-lg font-bold mt-0.5 ${data.total_variance_amount >= 0 ? 'text-blue-900' : 'text-rose-700'}`}>
-              {data.total_variance_amount >= 0 ? '+' : ''}{formatCurrency(data.total_variance_amount)}
-            </p>
-            <p className="text-[11px] text-blue-600 font-medium">Operational variance</p>
-          </div>
-          <div className="p-3 bg-slate-50 rounded-lg">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Outlets</p>
-            <p className="text-lg font-bold text-slate-800 mt-0.5">{outletOptions.length}</p>
-            <p className="text-[11px] text-slate-400">Available locations</p>
-          </div>
-        </div>
-      )}
-
       {/* Food & Beverage Recipes Section (populated from uploaded Excel or saved BOM) */}
       <div id="merged-recipes-section" className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="p-5 border-b border-slate-100 bg-slate-50/60 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
