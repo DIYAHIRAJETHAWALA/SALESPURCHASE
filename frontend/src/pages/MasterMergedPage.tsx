@@ -108,23 +108,28 @@ interface FactoryLotPreset {
   ratePerLot: number;
 }
 
-const FACTORY_LOT_CATALOG: FactoryLotPreset[] = [
-  { name: 'TOM MAYO', lotSize: 20, unit: 'g', ratePerLot: 2 },
-  { name: 'WHITE MAYO', lotSize: 1, unit: 'kg', ratePerLot: 75 },
-  { name: 'TANDOORI MAYO', lotSize: 1, unit: 'kg', ratePerLot: 120 },
-  { name: 'PERI PERI MAYO', lotSize: 1, unit: 'kg', ratePerLot: 120 },
-  { name: 'CHATPATA MAYO', lotSize: 1, unit: 'kg', ratePerLot: 120 },
-  { name: 'CHEESE MAYO / SPREAD', lotSize: 1, unit: 'kg', ratePerLot: 225 },
+const BURGER_RAW_MATERIAL_ORDER: FactoryLotPreset[] = [
+  { name: 'BROWN BUN', lotSize: 6, unit: 'pcs', ratePerLot: 36 },
+  { name: 'VEG TIKKI', lotSize: 240, unit: 'pcs', ratePerLot: 1440 },
   { name: 'SCHEZWAN CHUTNEY', lotSize: 1, unit: 'kg', ratePerLot: 400 },
+  { name: 'WHITE MAYO', lotSize: 1, unit: 'kg', ratePerLot: 75 },
+  { name: 'CHOP ONION', lotSize: 1, unit: 'kg', ratePerLot: 40 },
+  { name: 'OIL', lotSize: 1, unit: 'L', ratePerLot: 130 },
+  { name: 'TOM MAYO', lotSize: 20, unit: 'g', ratePerLot: 2 },
+  { name: 'CHEEZY SPREAD', lotSize: 1, unit: 'kg', ratePerLot: 225 },
+  { name: 'TANDOORI MAYO', lotSize: 1, unit: 'kg', ratePerLot: 120 },
+  { name: 'CHATPATA MAYO', lotSize: 1, unit: 'kg', ratePerLot: 120 },
+  { name: 'PERI PERI MAYO', lotSize: 1, unit: 'kg', ratePerLot: 120 },
   { name: 'GREEN CHUTNEY', lotSize: 1, unit: 'kg', ratePerLot: 75 },
+];
+
+const FACTORY_LOT_CATALOG: FactoryLotPreset[] = [
+  ...BURGER_RAW_MATERIAL_ORDER,
   { name: 'FROZEN FRIES', lotSize: 2.5, unit: 'kg', ratePerLot: 275 },
   { name: 'MOZZARELLA CHEESE', lotSize: 2, unit: 'kg', ratePerLot: 600 },
   { name: '2 KG BURGER PAPER', lotSize: 2, unit: 'kg', ratePerLot: 360 },
-  { name: 'OIL', lotSize: 1, unit: 'L', ratePerLot: 130 },
   { name: 'COFFEE POUCH', lotSize: 500, unit: 'ml', ratePerLot: 52 },
   { name: 'COLD CHOCOLATE', lotSize: 500, unit: 'ml', ratePerLot: 45 },
-  { name: 'BROWN BUN', lotSize: 6, unit: 'pcs', ratePerLot: 36 },
-  { name: 'VEG TIKKI', lotSize: 240, unit: 'pcs', ratePerLot: 1440 },
   { name: 'JAIN TIKKI', lotSize: 24, unit: 'pcs', ratePerLot: 144 },
   { name: 'PIZZA BASE', lotSize: 4, unit: 'pcs', ratePerLot: 56 },
   { name: 'GARLIC BREAD', lotSize: 15, unit: 'pcs', ratePerLot: 100 },
@@ -1240,15 +1245,46 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
               When a franchise buys raw material from the factory (e.g. 1 kg = ₹100), increasing the lots automatically increases total kg / g / L / ml / pcs and total amount (₹).
             </p>
           </div>
-          {factoryOrders.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
             <button
               type="button"
-              onClick={() => persistFactoryOrders([])}
-              className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold self-start sm:self-center"
+              onClick={() => {
+                const targetFranchise = facFranchise.trim() || 'All Franchises';
+                const existingKeys = new Set(
+                  factoryOrders
+                    .filter((r) => r.franchise.toLowerCase() === targetFranchise.toLowerCase())
+                    .map((r) => r.material.toUpperCase())
+                );
+                const toAdd: FactoryOrderRow[] = BURGER_RAW_MATERIAL_ORDER.filter(
+                  (p) => !existingKeys.has(p.name.toUpperCase())
+                ).map((p, idx) => ({
+                  id: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+                  franchise: targetFranchise,
+                  material: p.name,
+                  lotSize: p.lotSize,
+                  unit: p.unit,
+                  ratePerLot: p.ratePerLot,
+                  lots: 1,
+                }));
+                if (toAdd.length > 0) {
+                  persistFactoryOrders([...factoryOrders, ...toAdd]);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs"
             >
-              Clear Factory Orders
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add All Burger Raw Materials</span>
             </button>
-          )}
+            {factoryOrders.length > 0 && (
+              <button
+                type="button"
+                onClick={() => persistFactoryOrders([])}
+                className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold"
+              >
+                Clear Factory Orders
+              </button>
+            )}
+          </div>
         </div>
 
         <form onSubmit={handleAddFactoryOrder} className="p-5 border-b border-slate-100 space-y-4">
