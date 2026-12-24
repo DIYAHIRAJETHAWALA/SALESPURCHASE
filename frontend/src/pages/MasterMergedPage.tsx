@@ -101,6 +101,55 @@ function calcAutoIngredientCost(ingName: string, qtyStr: string): string {
   return Number.isFinite(cost) ? cost.toFixed(2) : '';
 }
 
+interface FactoryLotPreset {
+  name: string;
+  lotSize: number;
+  unit: 'kg' | 'g' | 'L' | 'ml' | 'pcs';
+  ratePerLot: number;
+}
+
+const FACTORY_LOT_CATALOG: FactoryLotPreset[] = [
+  { name: 'TOM MAYO', lotSize: 1, unit: 'kg', ratePerLot: 100 },
+  { name: 'WHITE MAYO', lotSize: 1, unit: 'kg', ratePerLot: 75 },
+  { name: 'TANDOORI MAYO', lotSize: 1, unit: 'kg', ratePerLot: 120 },
+  { name: 'PERI PERI MAYO', lotSize: 1, unit: 'kg', ratePerLot: 120 },
+  { name: 'CHATPATA MAYO', lotSize: 1, unit: 'kg', ratePerLot: 120 },
+  { name: 'CHEESE MAYO / SPREAD', lotSize: 1, unit: 'kg', ratePerLot: 225 },
+  { name: 'SCHEZWAN CHUTNEY', lotSize: 1, unit: 'kg', ratePerLot: 400 },
+  { name: 'GREEN CHUTNEY', lotSize: 1, unit: 'kg', ratePerLot: 75 },
+  { name: 'FROZEN FRIES', lotSize: 2.5, unit: 'kg', ratePerLot: 275 },
+  { name: 'MOZZARELLA CHEESE', lotSize: 2, unit: 'kg', ratePerLot: 600 },
+  { name: '2 KG BURGER PAPER', lotSize: 2, unit: 'kg', ratePerLot: 360 },
+  { name: 'OIL', lotSize: 1, unit: 'L', ratePerLot: 130 },
+  { name: 'COFFEE POUCH', lotSize: 500, unit: 'ml', ratePerLot: 52 },
+  { name: 'COLD CHOCOLATE', lotSize: 500, unit: 'ml', ratePerLot: 45 },
+  { name: 'BROWN BUN', lotSize: 6, unit: 'pcs', ratePerLot: 36 },
+  { name: 'VEG TIKKI', lotSize: 240, unit: 'pcs', ratePerLot: 1440 },
+  { name: 'JAIN TIKKI', lotSize: 24, unit: 'pcs', ratePerLot: 144 },
+  { name: 'PIZZA BASE', lotSize: 4, unit: 'pcs', ratePerLot: 56 },
+  { name: 'GARLIC BREAD', lotSize: 15, unit: 'pcs', ratePerLot: 100 },
+  { name: 'SANDWICH BREAD', lotSize: 4, unit: 'pcs', ratePerLot: 45 },
+];
+
+interface FactoryOrderRow {
+  id: string;
+  franchise: string;
+  material: string;
+  lotSize: number;
+  unit: 'kg' | 'g' | 'L' | 'ml' | 'pcs';
+  ratePerLot: number;
+  lots: number;
+}
+
+function formatTotalLotQty(lotSize: number, unit: 'kg' | 'g' | 'L' | 'ml' | 'pcs', lots: number): string {
+  const total = lotSize * lots;
+  const fmt = (n: number) =>
+    Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  if (unit === 'g' && total >= 1000) return `${fmt(total / 1000)} kg`;
+  if (unit === 'ml' && total >= 1000) return `${fmt(total / 1000)} L`;
+  return `${fmt(total)} ${unit}`;
+}
+
 interface MasterMergedPageProps {
   onSelectOutlet: (outletId: number) => void;
 }
@@ -147,6 +196,62 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
   const [recIngredients, setRecIngredients] = useState<Array<{ name: string; qty: string; cost: string }>>([
     { name: '', qty: '', cost: '' },
   ]);
+
+  // Franchise Factory Raw Material Lot Purchase State
+  const [factoryOrders, setFactoryOrders] = useState<FactoryOrderRow[]>(() => {
+    try {
+      const saved = localStorage.getItem('sppro_factory_orders_v1');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [facFranchise, setFacFranchise] = useState<string>('');
+  const [facMaterial, setFacMaterial] = useState<string>('TOM MAYO');
+  const [facLotSize, setFacLotSize] = useState<string>('1');
+  const [facUnit, setFacUnit] = useState<'kg' | 'g' | 'L' | 'ml' | 'pcs'>('kg');
+  const [facRate, setFacRate] = useState<string>('100');
+  const [facLots, setFacLots] = useState<string>('1');
+
+  const persistFactoryOrders = (next: FactoryOrderRow[]) => {
+    setFactoryOrders(next);
+    try {
+      localStorage.setItem('sppro_factory_orders_v1', JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleSelectFactoryMaterial = (val: string) => {
+    setFacMaterial(val);
+    const match = FACTORY_LOT_CATALOG.find((p) => p.name.toLowerCase() === val.trim().toLowerCase());
+    if (match) {
+      setFacLotSize(String(match.lotSize));
+      setFacUnit(match.unit);
+      setFacRate(String(match.ratePerLot));
+    }
+  };
+
+  const handleAddFactoryOrder = (e: React.FormEvent) => {
+    e.preventDefault();
+    const mat = facMaterial.trim();
+    if (!mat) return;
+    const lotSize = Math.max(0.001, parseFloat(facLotSize) || 1);
+    const ratePerLot = Math.max(0, parseFloat(facRate) || 0);
+    const lots = Math.max(1, parseFloat(facLots) || 1);
+    const franchise = facFranchise.trim() || 'All Franchises';
+    const newRow: FactoryOrderRow = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      franchise,
+      material: mat,
+      lotSize,
+      unit: facUnit,
+      ratePerLot,
+      lots,
+    };
+    persistFactoryOrders([newRow, ...factoryOrders]);
+    setFacLots('1');
+  };
   const [modalRecipe, setModalRecipe] = useState<{
     recipe: RecipeBomItem | null;
     clickedItemName?: string;
@@ -1119,6 +1224,280 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
                 );
               })}
             </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Franchise Factory Raw Material Lot Purchase Calculator */}
+      <div className="bg-white rounded-xl border border-amber-200 shadow-xs overflow-hidden">
+        <div className="px-5 py-4 border-b border-amber-200 bg-amber-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="font-bold text-slate-900 text-base flex items-center gap-2">
+              <Utensils className="w-4 h-4 text-amber-600" />
+              <span>Franchise Factory Raw Material Purchase (Lot Calculator)</span>
+            </h2>
+            <p className="text-xs text-slate-600 mt-0.5">
+              When a franchise buys raw material from the factory (e.g. 1 kg = ₹100), increasing the lots automatically increases total kg / g / L / ml / pcs and total amount (₹).
+            </p>
+          </div>
+          {factoryOrders.length > 0 && (
+            <button
+              type="button"
+              onClick={() => persistFactoryOrders([])}
+              className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold self-start sm:self-center"
+            >
+              Clear Factory Orders
+            </button>
+          )}
+        </div>
+
+        <form onSubmit={handleAddFactoryOrder} className="p-5 border-b border-slate-100 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Franchise / Outlet</label>
+              <input
+                type="text"
+                list="factory-outlet-options"
+                value={facFranchise}
+                onChange={(e) => setFacFranchise(e.target.value)}
+                placeholder="Select or type franchise..."
+                className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-amber-500"
+              />
+              <datalist id="factory-outlet-options">
+                {(allOutlets.length > 0 ? allOutlets : DEFAULT_OUTLETS.map((d) => d.official_name)).map((o, idx) => (
+                  <option key={idx} value={o} />
+                ))}
+              </datalist>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Raw Material *</label>
+              <input
+                type="text"
+                required
+                list="factory-material-options"
+                value={facMaterial}
+                onChange={(e) => handleSelectFactoryMaterial(e.target.value)}
+                placeholder="e.g. TOM MAYO"
+                className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-amber-500 font-semibold"
+              />
+              <datalist id="factory-material-options">
+                {FACTORY_LOT_CATALOG.map((p) => (
+                  <option key={p.name} value={p.name} />
+                ))}
+              </datalist>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Lot Size &amp; Unit *</label>
+              <div className="flex gap-1.5">
+                <input
+                  type="number"
+                  required
+                  min="0.001"
+                  step="any"
+                  value={facLotSize}
+                  onChange={(e) => setFacLotSize(e.target.value)}
+                  className="w-20 px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-amber-500 font-semibold"
+                />
+                <select
+                  value={facUnit}
+                  onChange={(e) => setFacUnit(e.target.value as 'kg' | 'g' | 'L' | 'ml' | 'pcs')}
+                  className="flex-1 px-2 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-amber-500 font-semibold"
+                >
+                  <option value="kg">kg</option>
+                  <option value="g">g</option>
+                  <option value="L">L</option>
+                  <option value="ml">ml</option>
+                  <option value="pcs">pcs</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Rate / Lot (₹) *</label>
+              <input
+                type="number"
+                required
+                min="0"
+                step="any"
+                value={facRate}
+                onChange={(e) => setFacRate(e.target.value)}
+                className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-amber-500 font-semibold"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Lots / Packs *</label>
+              <div className="flex items-center border border-slate-300 rounded-lg overflow-hidden bg-white">
+                <button
+                  type="button"
+                  onClick={() => setFacLots(String(Math.max(1, (parseFloat(facLots) || 1) - 1)))}
+                  className="px-2.5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700"
+                >
+                  −
+                </button>
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  step="any"
+                  value={facLots}
+                  onChange={(e) => setFacLots(e.target.value)}
+                  className="w-full px-2 py-2 text-xs text-center font-bold outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setFacLots(String((parseFloat(facLots) || 0) + 1))}
+                  className="px-2.5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+            <div className="flex flex-col justify-end">
+              <button
+                type="submit"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Order</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Live Calculation Preview */}
+          {(() => {
+            const ls = parseFloat(facLotSize) || 0;
+            const rt = parseFloat(facRate) || 0;
+            const lt = parseFloat(facLots) || 0;
+            const totalQtyStr = formatTotalLotQty(ls, facUnit, lt);
+            const totalMoney = rt * lt;
+            return (
+              <div className="flex flex-wrap items-center gap-4 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs">
+                <span className="font-bold text-amber-900">
+                  Lot Base: <span className="font-extrabold">{ls} {facUnit} = ₹{rt.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+                </span>
+                <span className="text-slate-400">|</span>
+                <span className="font-bold text-slate-700">
+                  Selected Lots: <span className="text-amber-800 font-extrabold">{lt}</span>
+                </span>
+                <span className="text-slate-400">|</span>
+                <span className="font-bold text-slate-700">
+                  Total Quantity: <span className="text-blue-700 font-extrabold">{totalQtyStr}</span>
+                </span>
+                <span className="text-slate-400">|</span>
+                <span className="font-bold text-slate-700">
+                  Total Money:{' '}
+                  <span className="text-emerald-700 font-extrabold text-sm">
+                    ₹{totalMoney.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </span>
+              </div>
+            );
+          })()}
+        </form>
+
+        {/* Franchise Factory Orders Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-100 text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
+              <tr>
+                <th className="py-2.5 px-4">Franchise / Outlet</th>
+                <th className="py-2.5 px-4">Raw Material</th>
+                <th className="py-2.5 px-4 text-center">Lot Size</th>
+                <th className="py-2.5 px-4 text-right">Rate / Lot (₹)</th>
+                <th className="py-2.5 px-4 text-center">Lots Ordered</th>
+                <th className="py-2.5 px-4 text-right">Total Qty (kg/g/L/ml)</th>
+                <th className="py-2.5 px-4 text-right">Total Amount (₹)</th>
+                <th className="py-2.5 px-3 text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {factoryOrders.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="py-8 px-4 text-center text-slate-400">
+                    No factory orders added yet. Select a raw material above and click <strong className="text-amber-700">+ Add Order</strong>.
+                  </td>
+                </tr>
+              )}
+              {factoryOrders.map((row) => (
+                <tr key={row.id} className="hover:bg-amber-50/30">
+                  <td className="py-2.5 px-4 font-semibold text-blue-700">{row.franchise}</td>
+                  <td className="py-2.5 px-4 font-bold text-slate-900">{row.material}</td>
+                  <td className="py-2.5 px-4 text-center font-medium text-slate-600">
+                    {row.lotSize} {row.unit}
+                  </td>
+                  <td className="py-2.5 px-4 text-right font-semibold text-slate-700 tabular-nums">
+                    ₹{row.ratePerLot.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </td>
+                  <td className="py-2.5 px-4 text-center">
+                    <div className="inline-flex items-center border border-slate-300 rounded-lg overflow-hidden bg-white">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          persistFactoryOrders(
+                            factoryOrders.map((r) =>
+                              r.id === row.id ? { ...r, lots: Math.max(1, r.lots - 1) } : r
+                            )
+                          )
+                        }
+                        className="px-2 py-0.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700"
+                      >
+                        −
+                      </button>
+                      <span className="px-2.5 py-0.5 text-xs font-extrabold text-amber-800 tabular-nums">
+                        {row.lots}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          persistFactoryOrders(
+                            factoryOrders.map((r) =>
+                              r.id === row.id ? { ...r, lots: r.lots + 1 } : r
+                            )
+                          )
+                        }
+                        className="px-2 py-0.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </td>
+                  <td className="py-2.5 px-4 text-right font-extrabold text-blue-700 tabular-nums">
+                    {formatTotalLotQty(row.lotSize, row.unit, row.lots)}
+                  </td>
+                  <td className="py-2.5 px-4 text-right font-extrabold text-emerald-700 tabular-nums">
+                    ₹{(row.ratePerLot * row.lots).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </td>
+                  <td className="py-2.5 px-3 text-center">
+                    <button
+                      type="button"
+                      onClick={() => persistFactoryOrders(factoryOrders.filter((r) => r.id !== row.id))}
+                      className="p-1 rounded hover:bg-red-100 text-slate-400 hover:text-red-600"
+                      title="Remove Order"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            {factoryOrders.length > 0 && (
+              <tfoot className="bg-slate-900 text-white text-xs font-bold">
+                <tr>
+                  <td colSpan={4} className="py-2.5 px-4">
+                    Grand Total ({factoryOrders.length} items)
+                  </td>
+                  <td className="py-2.5 px-4 text-center font-mono text-amber-300">
+                    {factoryOrders.reduce((s, r) => s + r.lots, 0)} lots
+                  </td>
+                  <td className="py-2.5 px-4"></td>
+                  <td className="py-2.5 px-4 text-right font-mono text-emerald-300">
+                    ₹{factoryOrders
+                      .reduce((s, r) => s + r.ratePerLot * r.lots, 0)
+                      .toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </td>
+                  <td className="py-2.5 px-3"></td>
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
       </div>
