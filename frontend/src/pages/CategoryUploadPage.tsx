@@ -693,7 +693,7 @@ export const CategoryUploadPage: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
             <FileSpreadsheet className="w-7 h-7 text-blue-600" />
-            <span>Universal Excel &amp; CSV Viewer</span>
+            <span>Dashboard</span>
           </h1>
           <p className="text-sm text-slate-500 mt-1">
             Upload Sales &amp; Purchase Excel/CSV files to inspect RM %, Difference, and Weight/Vol (saved automatically across page refreshes until you click Clear).
