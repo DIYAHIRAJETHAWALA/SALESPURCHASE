@@ -696,7 +696,7 @@ export const CategoryUploadPage: React.FC = () => {
             <span>Universal Excel &amp; CSV Viewer</span>
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Upload Sales &amp; Purchase Excel/CSV files temporarily for this session to inspect RM %, Difference, and download reports (cleared automatically on refresh).
+            Upload Sales &amp; Purchase Excel/CSV files to inspect RM %, Difference, and Weight/Vol (saved automatically across page refreshes until you click Clear).
           </p>
         </div>
 
