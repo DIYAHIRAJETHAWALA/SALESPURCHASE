@@ -109,7 +109,7 @@ interface FactoryLotPreset {
 }
 
 const FACTORY_LOT_CATALOG: FactoryLotPreset[] = [
-  { name: 'TOM MAYO', lotSize: 1, unit: 'kg', ratePerLot: 100 },
+  { name: 'TOM MAYO', lotSize: 20, unit: 'g', ratePerLot: 2 },
   { name: 'WHITE MAYO', lotSize: 1, unit: 'kg', ratePerLot: 75 },
   { name: 'TANDOORI MAYO', lotSize: 1, unit: 'kg', ratePerLot: 120 },
   { name: 'PERI PERI MAYO', lotSize: 1, unit: 'kg', ratePerLot: 120 },
@@ -208,9 +208,9 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
   });
   const [facFranchise, setFacFranchise] = useState<string>('');
   const [facMaterial, setFacMaterial] = useState<string>('TOM MAYO');
-  const [facLotSize, setFacLotSize] = useState<string>('1');
-  const [facUnit, setFacUnit] = useState<'kg' | 'g' | 'L' | 'ml' | 'pcs'>('kg');
-  const [facRate, setFacRate] = useState<string>('100');
+  const [facLotSize, setFacLotSize] = useState<string>('20');
+  const [facUnit, setFacUnit] = useState<'kg' | 'g' | 'L' | 'ml' | 'pcs'>('g');
+  const [facRate, setFacRate] = useState<string>('2');
   const [facLots, setFacLots] = useState<string>('1');
 
   const persistFactoryOrders = (next: FactoryOrderRow[]) => {
