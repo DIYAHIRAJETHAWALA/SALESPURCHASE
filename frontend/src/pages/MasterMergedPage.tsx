@@ -139,6 +139,7 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
     }
   });
   const [showAddRecipe, setShowAddRecipe] = useState<boolean>(false);
+  const [editingOriginalName, setEditingOriginalName] = useState<string | null>(null);
   const [recCategory, setRecCategory] = useState<string>('Beverages');
   const [recName, setRecName] = useState<string>('');
   const [recSize, setRecSize] = useState<string>('Standard');
@@ -254,11 +255,42 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
       is_combo: recCategory === 'Combos',
     };
 
-    const next = [
-      newItem,
-      ...manualRecipes.filter((r) => r.name.toLowerCase().trim() !== cleanName.toLowerCase()),
-    ];
+    const origKey = editingOriginalName ? editingOriginalName.toLowerCase().trim() : null;
+    const newKey = cleanName.toLowerCase();
+    const existingIdx = origKey
+      ? manualRecipes.findIndex((r) => r.name.toLowerCase().trim() === origKey)
+      : manualRecipes.findIndex((r) => r.name.toLowerCase().trim() === newKey);
+
+    let next: RecipeBomItem[];
+    if (existingIdx >= 0) {
+      next = manualRecipes
+        .map((r, idx) => (idx === existingIdx ? newItem : r))
+        .filter((r, idx) => idx === existingIdx || r.name.toLowerCase().trim() !== newKey);
+    } else {
+      next = [
+        newItem,
+        ...manualRecipes.filter((r) => r.name.toLowerCase().trim() !== newKey),
+      ];
+    }
+
+    // If editing a recipe that came from an uploaded recipe_bom dataset, update it in-place there too
+    if (origKey && uploadedBomDataset?.recipe_bom?.some((r) => r.name.toLowerCase().trim() === origKey)) {
+      setDatasets((prev) =>
+        prev.map((d) =>
+          d.mode === 'recipe_bom' && d.recipe_bom
+            ? {
+                ...d,
+                recipe_bom: d.recipe_bom.map((r) =>
+                  r.name.toLowerCase().trim() === origKey ? newItem : r
+                ),
+              }
+            : d
+        )
+      );
+    }
+
     persistManualRecipes(next);
+    setEditingOriginalName(null);
     setRecName('');
     setRecSize('Standard');
     setRecSalePrice('');
@@ -268,6 +300,7 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
   };
 
   const handleEditRecipe = (item: RecipeBomItem) => {
+    setEditingOriginalName(item.name);
     setRecCategory(item.category || 'Beverages');
     setRecName(item.name);
     setRecSize(item.size || 'Standard');
@@ -723,7 +756,10 @@ export const MasterMergedPage: React.FC<MasterMergedPageProps> = ({ onSelectOutl
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
             <button
               type="button"
-              onClick={() => setShowAddRecipe((v) => !v)}
+              onClick={() => {
+                setEditingOriginalName(null);
+                setShowAddRecipe((v) => !v);
+              }}
               className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
