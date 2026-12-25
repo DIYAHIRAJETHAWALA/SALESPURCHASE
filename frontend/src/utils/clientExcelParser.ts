@@ -357,9 +357,11 @@ function parseRecipeColumnWorkbook(
 function parseMatrixOrTabularWorkbook(
   grids: { name: string; rows: unknown[][] }[],
   filename: string,
-  reportType: 'sales' | 'purchase'
-): OutletData[] {
+  reportType: 'sales' | 'purchase',
+  reportTypeOverride?: string
+): { outlets: OutletData[]; detectedType: 'sales' | 'purchase' } {
   const outletsMap = new Map<string, Map<string, ItemRow>>();
+  let effectiveReportType: 'sales' | 'purchase' = reportType;
 
   const addRecord = (outlet: string, itemName: string, qty: number, amt: number, price: number) => {
     const oClean = cleanStr(outlet);
@@ -374,7 +376,7 @@ function parseMatrixOrTabularWorkbook(
     }
     const it = oMap.get(iClean)!;
     const effAmt = amt > 0 ? amt : price > 0 ? price * qty : 0;
-    if (reportType === 'purchase') {
+    if (effectiveReportType === 'purchase') {
       const pack = lookupPack(iClean);
       if (pack.pack_desc && !it.size) it.size = pack.pack_desc;
       it.purchase_packs += qty;
@@ -417,26 +419,34 @@ function parseMatrixOrTabularWorkbook(
     const hdrRow = rows[hdrIdx] || [];
     const subRow = rows[hdrIdx + 1] || [];
     const subHasCount = subRow.some((v) => ['count', 'qty', 'quantity', 'amount', 'amt'].includes(cleanStr(v).toLowerCase()));
+    const subHasOutlets =
+      !subHasCount &&
+      subRow.some((v) => /\b(OUT|MF)-\d+/i.test(cleanStr(v)));
 
     // Check if there is a Price / Rate column
     let priceCol = -1;
     for (let c = 0; c < hdrRow.length; c++) {
       const h = cleanStr(hdrRow[c]).toLowerCase();
-      const sh = subHasCount ? cleanStr(subRow[c]).toLowerCase() : '';
+      const sh = subHasCount || subHasOutlets ? cleanStr(subRow[c]).toLowerCase() : '';
       if (['price', 'rate', 'unit price'].includes(h) || ['price', 'rate'].includes(sh)) {
         priceCol = c;
         break;
       }
     }
 
+    if (!reportTypeOverride && subHasOutlets && priceCol !== -1) {
+      effectiveReportType = 'purchase';
+    }
+
     // Build outlet column mappings
     const outletCols: Array<{ outlet: string; qtyCol: number; amtCol: number | null }> = [];
     let c = itemCol + 1;
     let inDirect = false;
-    while (c < hdrRow.length) {
+    while (c < Math.max(hdrRow.length, subRow.length)) {
       const h = cleanStr(hdrRow[c]);
       const hLow = h.toLowerCase();
-      const sh = subHasCount ? cleanStr(subRow[c]).toLowerCase() : '';
+      const sh = subHasCount || subHasOutlets ? cleanStr(subRow[c]) : '';
+      const shLow = sh.toLowerCase();
 
       if (h) {
         inDirect = isDirectOrExcluded(h);
@@ -446,14 +456,14 @@ function parseMatrixOrTabularWorkbook(
         inDirect ||
         c === priceCol ||
         ['total', 'grand total', 'total qty', 'total quantity', 'total count', 'total amount', 'price', 'rate', 'unit', 'uom'].includes(hLow) ||
-        ['total', 'total qty', 'total count', 'total amount', 'price', 'rate'].includes(sh)
+        ['total', 'total qty', 'total count', 'total amount', 'price', 'rate'].includes(shLow)
       ) {
         c++;
         continue;
       }
 
       if (subHasCount) {
-        if (sh === 'count' || sh === 'qty' || sh === 'quantity') {
+        if (shLow === 'count' || shLow === 'qty' || shLow === 'quantity') {
           let oName = h;
           if (!oName && c > 0) oName = cleanStr(hdrRow[c - 1]);
           let amtCol: number | null = null;
@@ -468,6 +478,11 @@ function parseMatrixOrTabularWorkbook(
           continue;
         }
         c++;
+      } else if (subHasOutlets) {
+        if (sh && !isDirectOrExcluded(sh)) {
+          outletCols.push({ outlet: sh, qtyCol: c, amtCol: null });
+        }
+        c++;
       } else {
         if (h && !isDirectOrExcluded(h)) {
           outletCols.push({ outlet: h, qtyCol: c, amtCol: null });
@@ -478,10 +493,13 @@ function parseMatrixOrTabularWorkbook(
 
     if (outletCols.length === 0) continue;
 
-    const startR = subHasCount ? hdrIdx + 2 : hdrIdx + 1;
+    const startR = subHasCount || subHasOutlets ? hdrIdx + 2 : hdrIdx + 1;
     for (let r = startR; r < rows.length; r++) {
       const row = rows[r] || [];
       const itemName = cleanStr(row[itemCol]);
+      const itemLow = itemName.toLowerCase();
+      // Stop at repeated summary header at bottom of Location Wise Item Sales Report CSV
+      if (itemLow === 'item name' || itemLow === 'product no') break;
       if (!itemName || isTotalOrEmpty(itemName) || isDirectOrExcluded(itemName)) continue;
       const price = priceCol !== -1 ? extractNum(row[priceCol]) : 0;
 
@@ -495,14 +513,17 @@ function parseMatrixOrTabularWorkbook(
     }
   }
 
-  return Array.from(outletsMap.entries()).map(([outlet, itemsMap]) => {
-    const items = Array.from(itemsMap.values());
-    return {
-      outlet,
-      items,
-      summary: buildSummary(items),
-    };
-  });
+  return {
+    outlets: Array.from(outletsMap.entries()).map(([outlet, itemsMap]) => {
+      const items = Array.from(itemsMap.values());
+      return {
+        outlet,
+        items,
+        summary: buildSummary(items),
+      };
+    }),
+    detectedType: effectiveReportType,
+  };
 }
 
 export async function parseExcelFileClientSide(
@@ -545,11 +566,11 @@ export async function parseExcelFileClientSide(
 
   // Path 2: Sales CSV / Purchase Order Excel Matrix
   const reportType = detectReportType(filename, opts?.reportType);
-  const matrixOutlets = parseMatrixOrTabularWorkbook(grids, filename, reportType);
-  if (matrixOutlets.length > 0) {
+  const matrixRes = parseMatrixOrTabularWorkbook(grids, filename, reportType, opts?.reportType);
+  if (matrixRes.outlets.length > 0) {
     return {
-      mode: `parsed_${reportType}`,
-      report_type: reportType,
+      mode: `parsed_${matrixRes.detectedType}`,
+      report_type: matrixRes.detectedType,
       category: baseCategory,
       filename,
       period_label: opts?.periodLabel || filename,
@@ -558,7 +579,7 @@ export async function parseExcelFileClientSide(
       week_label: '',
       month_label: '',
       size_headers: [],
-      outlets: matrixOutlets,
+      outlets: matrixRes.outlets,
       raw_sheets: [],
     };
   }
