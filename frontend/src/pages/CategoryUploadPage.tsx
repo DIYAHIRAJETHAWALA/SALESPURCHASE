@@ -1311,7 +1311,7 @@ export const CategoryUploadPage: React.FC = () => {
                             ))}
                             {salesRows.length === 0 && (
                               <tr>
-                                <td colSpan={4} className="py-8 text-center text-slate-400">No sales items match filter.</td>
+                                <td colSpan={4} className="py-8 text-center text-slate-400 font-bold tracking-widest">----</td>
                               </tr>
                             )}
                           </tbody>
@@ -1368,7 +1368,7 @@ export const CategoryUploadPage: React.FC = () => {
                             ))}
                             {purchRows.length === 0 && (
                               <tr>
-                                <td colSpan={4} className="py-8 text-center text-slate-400">No purchase items match filter.</td>
+                                <td colSpan={4} className="py-8 text-center text-slate-400 font-bold tracking-widest">----</td>
                               </tr>
                             )}
                           </tbody>
@@ -1592,7 +1592,7 @@ export const CategoryUploadPage: React.FC = () => {
                     <TrendingUp className="w-4 h-4 text-emerald-500" />
                   </div>
                   <div className="text-2xl font-bold text-emerald-700 mt-2">
-                    {formatNum(activeOutletData.summary.total_sales_qty)}
+                    {activeOutletData.summary.total_sales_qty > 0 ? formatNum(activeOutletData.summary.total_sales_qty) : '----'}
                   </div>
                 </div>
 
@@ -1601,7 +1601,9 @@ export const CategoryUploadPage: React.FC = () => {
                     <span>Sales Amount (₹)</span>
                   </div>
                   <div className="text-2xl font-bold text-emerald-900 mt-2">
-                    {formatAmt(outletAmountMap.get(activeOutletData.outlet)?.salesAmt || 0)}
+                    {(outletAmountMap.get(activeOutletData.outlet)?.salesAmt || 0) > 0
+                      ? formatAmt(outletAmountMap.get(activeOutletData.outlet)!.salesAmt)
+                      : '----'}
                   </div>
                 </div>
 
@@ -1611,7 +1613,7 @@ export const CategoryUploadPage: React.FC = () => {
                     <Package className="w-4 h-4 text-orange-500" />
                   </div>
                   <div className="text-2xl font-bold text-orange-700 mt-2">
-                    {formatNum(activeOutletData.summary.purchase_units)}
+                    {activeOutletData.summary.purchase_units > 0 ? formatNum(activeOutletData.summary.purchase_units) : '----'}
                   </div>
                 </div>
 
@@ -1620,7 +1622,9 @@ export const CategoryUploadPage: React.FC = () => {
                     <span>Purchase Amount (₹)</span>
                   </div>
                   <div className="text-2xl font-bold text-amber-900 mt-2">
-                    {formatAmt(outletAmountMap.get(activeOutletData.outlet)?.purchAmt || 0)}
+                    {(outletAmountMap.get(activeOutletData.outlet)?.purchAmt || 0) > 0
+                      ? formatAmt(outletAmountMap.get(activeOutletData.outlet)!.purchAmt)
+                      : '----'}
                   </div>
                 </div>
 
@@ -1850,7 +1854,7 @@ export const CategoryUploadPage: React.FC = () => {
                               ))}
                               {salesItems.length === 0 && (
                                 <tr>
-                                  <td colSpan={3} className="py-8 text-center text-slate-400">No sales items for this outlet.</td>
+                                  <td colSpan={3} className="py-8 text-center text-slate-400 font-bold tracking-widest">----</td>
                                 </tr>
                               )}
                             </tbody>
@@ -1912,7 +1916,7 @@ export const CategoryUploadPage: React.FC = () => {
                               })}
                               {purchItems.length === 0 && (
                                 <tr>
-                                  <td colSpan={4} className="py-8 text-center text-slate-400">No purchase items for this outlet.</td>
+                                  <td colSpan={4} className="py-8 text-center text-slate-400 font-bold tracking-widest">----</td>
                                 </tr>
                               )}
                             </tbody>
