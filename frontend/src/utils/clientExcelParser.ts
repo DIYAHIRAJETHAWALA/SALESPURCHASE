@@ -356,14 +356,14 @@ function parseRecipeColumnWorkbook(
 // 2. POS / Order Matrix Parser (e.g., Location Wise Item Sales Report CSV & Order Report Excel)
 function parseMatrixOrTabularWorkbook(
   grids: { name: string; rows: unknown[][] }[],
-  filename: string,
+  _filename: string,
   reportType: 'sales' | 'purchase',
-  reportTypeOverride?: string
+  reportTypeExplicit = false
 ): { outlets: OutletData[]; detectedType: 'sales' | 'purchase' } {
-  const outletsMap = new Map<string, Map<string, ItemRow>>();
   let effectiveReportType: 'sales' | 'purchase' = reportType;
+  const outletsMap = new Map<string, Map<string, ItemRow>>();
 
-  const addRecord = (outlet: string, itemName: string, qty: number, amt: number, price: number) => {
+  const addRecord = (outlet: string, itemName: string, qty: number, amt: number, price: number, kind: 'sales' | 'purchase') => {
     const oClean = cleanStr(outlet);
     const iClean = cleanStr(itemName);
     if (!oClean || !iClean || isDirectOrExcluded(oClean) || isTotalOrEmpty(iClean)) {
@@ -376,7 +376,7 @@ function parseMatrixOrTabularWorkbook(
     }
     const it = oMap.get(iClean)!;
     const effAmt = amt > 0 ? amt : price > 0 ? price * qty : 0;
-    if (effectiveReportType === 'purchase') {
+    if (kind === 'purchase') {
       const pack = lookupPack(iClean);
       if (pack.pack_desc && !it.size) it.size = pack.pack_desc;
       it.purchase_packs += qty;
@@ -419,22 +419,21 @@ function parseMatrixOrTabularWorkbook(
     const hdrRow = rows[hdrIdx] || [];
     const subRow = rows[hdrIdx + 1] || [];
     const subHasCount = subRow.some((v) => ['count', 'qty', 'quantity', 'amount', 'amt'].includes(cleanStr(v).toLowerCase()));
-    const subHasOutlets =
-      !subHasCount &&
-      subRow.some((v) => /\b(OUT|MF)-\d+/i.test(cleanStr(v)));
+    const hasOutletSubRow =
+      !subHasCount && subRow.some((v) => /\bOUT-\d+\b|\bMF-\d+\b/i.test(cleanStr(v)));
 
     // Check if there is a Price / Rate column
     let priceCol = -1;
     for (let c = 0; c < hdrRow.length; c++) {
       const h = cleanStr(hdrRow[c]).toLowerCase();
-      const sh = subHasCount || subHasOutlets ? cleanStr(subRow[c]).toLowerCase() : '';
+      const sh = subHasCount ? cleanStr(subRow[c]).toLowerCase() : '';
       if (['price', 'rate', 'unit price'].includes(h) || ['price', 'rate'].includes(sh)) {
         priceCol = c;
         break;
       }
     }
 
-    if (!reportTypeOverride && subHasOutlets && priceCol !== -1) {
+    if (!reportTypeExplicit && hasOutletSubRow && priceCol !== -1) {
       effectiveReportType = 'purchase';
     }
 
@@ -442,10 +441,10 @@ function parseMatrixOrTabularWorkbook(
     const outletCols: Array<{ outlet: string; qtyCol: number; amtCol: number | null }> = [];
     let c = itemCol + 1;
     let inDirect = false;
-    while (c < Math.max(hdrRow.length, subRow.length)) {
+    while (c < hdrRow.length) {
       const h = cleanStr(hdrRow[c]);
       const hLow = h.toLowerCase();
-      const sh = subHasCount || subHasOutlets ? cleanStr(subRow[c]) : '';
+      const sh = cleanStr(subRow[c]);
       const shLow = sh.toLowerCase();
 
       if (h) {
@@ -455,7 +454,7 @@ function parseMatrixOrTabularWorkbook(
       if (
         inDirect ||
         c === priceCol ||
-        ['total', 'grand total', 'total qty', 'total quantity', 'total count', 'total amount', 'price', 'rate', 'unit', 'uom'].includes(hLow) ||
+        ['total', 'grand total', 'total qty', 'total quantity', 'total count', 'total amount', 'price', 'rate', 'unit', 'uom', 'product no'].includes(hLow) ||
         ['total', 'total qty', 'total count', 'total amount', 'price', 'rate'].includes(shLow)
       ) {
         c++;
@@ -478,9 +477,10 @@ function parseMatrixOrTabularWorkbook(
           continue;
         }
         c++;
-      } else if (subHasOutlets) {
-        if (sh && !isDirectOrExcluded(sh)) {
-          outletCols.push({ outlet: sh, qtyCol: c, amtCol: null });
+      } else if (hasOutletSubRow) {
+        const oName = sh || h;
+        if (oName && !isDirectOrExcluded(oName)) {
+          outletCols.push({ outlet: oName, qtyCol: c, amtCol: null });
         }
         c++;
       } else {
@@ -493,12 +493,12 @@ function parseMatrixOrTabularWorkbook(
 
     if (outletCols.length === 0) continue;
 
-    const startR = subHasCount || subHasOutlets ? hdrIdx + 2 : hdrIdx + 1;
+    const startR = subHasCount || hasOutletSubRow ? hdrIdx + 2 : hdrIdx + 1;
     for (let r = startR; r < rows.length; r++) {
       const row = rows[r] || [];
       const itemName = cleanStr(row[itemCol]);
       const itemLow = itemName.toLowerCase();
-      // Stop at repeated summary header at bottom of Location Wise Item Sales Report CSV
+      // Stop when a second summary table begins at the bottom of POS CSVs
       if (itemLow === 'item name' || itemLow === 'product no') break;
       if (!itemName || isTotalOrEmpty(itemName) || isDirectOrExcluded(itemName)) continue;
       const price = priceCol !== -1 ? extractNum(row[priceCol]) : 0;
@@ -507,7 +507,7 @@ function parseMatrixOrTabularWorkbook(
         const qty = extractNum(row[oc.qtyCol]);
         const amt = oc.amtCol !== null ? extractNum(row[oc.amtCol]) : 0;
         if (qty !== 0 || amt !== 0) {
-          addRecord(oc.outlet, itemName, qty, amt, price);
+          addRecord(oc.outlet, itemName, qty, amt, price, effectiveReportType);
         }
       }
     }
@@ -566,11 +566,11 @@ export async function parseExcelFileClientSide(
 
   // Path 2: Sales CSV / Purchase Order Excel Matrix
   const reportType = detectReportType(filename, opts?.reportType);
-  const matrixRes = parseMatrixOrTabularWorkbook(grids, filename, reportType, opts?.reportType);
-  if (matrixRes.outlets.length > 0) {
+  const matrixParsed = parseMatrixOrTabularWorkbook(grids, filename, reportType, Boolean(opts?.reportType));
+  if (matrixParsed.outlets.length > 0) {
     return {
-      mode: `parsed_${matrixRes.detectedType}`,
-      report_type: matrixRes.detectedType,
+      mode: `parsed_${matrixParsed.detectedType}`,
+      report_type: matrixParsed.detectedType,
       category: baseCategory,
       filename,
       period_label: opts?.periodLabel || filename,
@@ -579,7 +579,7 @@ export async function parseExcelFileClientSide(
       week_label: '',
       month_label: '',
       size_headers: [],
-      outlets: matrixRes.outlets,
+      outlets: matrixParsed.outlets,
       raw_sheets: [],
     };
   }
