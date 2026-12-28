@@ -535,17 +535,6 @@ export const FactoryPage: React.FC = () => {
             <span>Add Recipe</span>
           </button>
 
-          <button
-            onClick={() => {
-              setActiveTab('entries');
-              setShowAddForm(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Factory Sale</span>
-          </button>
-
           {data?.factory_sales && data.factory_sales.length > 0 && (
             <a
               href="/api/factory-franchise/export?scope=factory"
