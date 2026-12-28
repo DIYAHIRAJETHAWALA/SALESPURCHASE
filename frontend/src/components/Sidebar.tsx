@@ -21,7 +21,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => 
     { id: 'factory_page', label: 'Factory (RM Sales)', icon: Factory },
     { id: 'franchise_page', label: 'Franchise (Food & Recipes)', icon: Store },
     { id: 'category_upload', label: 'SP Difference', icon: FileSpreadsheet },
-    { id: 'outlet_search', label: 'Outlet Search', icon: Search },
   ];
 
   return (
