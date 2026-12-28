@@ -1076,6 +1076,7 @@ export const FactoryPage: React.FC = () => {
                     <tr>
                       <th className="py-3 px-4">Category</th>
                       <th className="py-3 px-4">Food / Beverage Item (Click for Recipe)</th>
+                      <th className="py-3 px-4">Raw Material Recipe (Per 1 Unit)</th>
                       <th className="py-3 px-4">Outlets Making It</th>
                       <th className="py-3 px-4 text-right">Qty Making / Sold</th>
                       <th className="py-3 px-4 text-right">Making (₹)</th>
@@ -1107,6 +1108,21 @@ export const FactoryPage: React.FC = () => {
                               Custom
                             </span>
                           )}
+                        </td>
+                        <td className="py-3 px-4 text-slate-700 max-w-[280px]">
+                          <div className="flex flex-wrap gap-1">
+                            {row.recipe.customIngredients
+                              ? row.recipe.customIngredients.map((ci, i) => (
+                                  <span key={i} className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-medium">
+                                    {ci.name}: {ci.qty_per_unit} {ci.unit}
+                                  </span>
+                                ))
+                              : row.recipe.ingredients.map((ing, i) => (
+                                  <span key={i} className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-medium">
+                                    {ing.name} (₹{ing.cost})
+                                  </span>
+                                ))}
+                          </div>
                         </td>
                         <td className="py-3 px-4 text-slate-600 max-w-[180px]">
                           {row.outletsMaking.length > 0 ? (
