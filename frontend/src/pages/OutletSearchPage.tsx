@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { parseExcelFileClientSide } from '../utils/clientExcelParser';
 import {
   Search, Store, Upload, X, FileSpreadsheet, ChevronRight,
-  TrendingUp, Package, Percent, AlertCircle, Loader2, ArrowRight, Database, Utensils
+  TrendingUp, Package, Percent, AlertCircle, Loader2, ArrowRight, Database, Utensils, Plus, Check
 } from 'lucide-react';
 import { useUploadedData, UploadResult, ItemRow } from '../context/UploadedDataContext';
 import { fetchOutletsList } from '../api';
@@ -50,6 +51,14 @@ export const OutletSearchPage: React.FC<OutletSearchPageProps> = ({ onSelectOutl
   const [itemFilter, setItemFilter] = useState('');
   const [selectedOutlet, setSelectedOutlet] = useState<OutletRow | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Add New Outlet (via Master Franchise) state
+  const [showAddOutlet, setShowAddOutlet] = useState(false);
+  const [newOutletName, setNewOutletName] = useState('');
+  const [newMasterFranchise, setNewMasterFranchise] = useState('Master Franchise');
+  const [newOutletCode, setNewOutletCode] = useState('');
+  const [newOutletCity, setNewOutletCity] = useState('');
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   useEffect(() => {
     // ── Step 1: Seed built-in outlets immediately (no network needed) ──
@@ -302,17 +311,7 @@ export const OutletSearchPage: React.FC<OutletSearchPageProps> = ({ onSelectOutl
     try {
       const uploaded: UploadResult[] = [];
       for (const file of Array.from(files)) {
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('period_label', file.name);
-        formData.append('start_date', '');
-        formData.append('end_date', '');
-        const res = await fetch('/api/excel-upload', { method: 'POST', body: formData });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({ detail: 'Upload failed' }));
-          throw new Error(err.detail || 'Upload failed');
-        }
-        const data: UploadResult = await res.json();
+        const data = await parseExcelFileClientSide(file, { periodLabel: file.name });
         uploaded.push(data);
       }
       setDatasets((prev) => {
@@ -350,6 +349,89 @@ export const OutletSearchPage: React.FC<OutletSearchPageProps> = ({ onSelectOutl
     } else {
       setSelectedOutlet(o);
     }
+  };
+
+  const handleCreateOutlet = (e: React.FormEvent) => {
+    e.preventDefault();
+    const rawName = newOutletName.trim();
+    if (!rawName) return;
+    const mfLabel = newMasterFranchise.trim();
+    const fullName =
+      mfLabel && !rawName.toLowerCase().includes(mfLabel.toLowerCase()) && mfLabel !== 'Direct'
+        ? `${rawName} (${mfLabel})`
+        : rawName;
+
+    const newOutletData = {
+      outlet: fullName,
+      summary: {
+        individual_sales: 0,
+        combo_sales: 0,
+        total_sales_qty: 0,
+        purchase_packs: 0,
+        purchase_units: 0,
+        rmd_pct: 0,
+        size_breakdown: {},
+      },
+      items: [] as ItemRow[],
+    };
+
+    setDatasets((prev) => {
+      const manualKey = 'Manual_Outlets_&_Combos.xlsx';
+      const existingIdx = prev.findIndex((d) => d.filename === manualKey);
+      if (existingIdx >= 0) {
+        const copy = [...prev];
+        const ds = { ...copy[existingIdx], outlets: [...copy[existingIdx].outlets] };
+        if (!ds.outlets.some((o) => normalizeOutletStr(o.outlet) === normalizeOutletStr(fullName))) {
+          ds.outlets.push(newOutletData);
+        }
+        copy[existingIdx] = ds;
+        return copy;
+      }
+      const manualDs: UploadResult = {
+        mode: 'manual',
+        report_type: 'sales',
+        category: 'Manual Outlets & Combos',
+        filename: manualKey,
+        period_label: 'Manual Additions',
+        start_date: '',
+        end_date: '',
+        week_label: '',
+        month_label: '',
+        size_headers: [],
+        outlets: [newOutletData],
+        raw_sheets: [],
+      };
+      return [...prev, manualDs];
+    });
+
+    setDbOutlets((prev) => {
+      if (prev.some((o) => normalizeOutletStr(o.outlet) === normalizeOutletStr(fullName))) return prev;
+      return [
+        {
+          outlet: fullName,
+          code: newOutletCode.trim() || null,
+          city: newOutletCity.trim() || null,
+          aliases: [rawName],
+          source: 'database',
+          individual_sales: 0,
+          combo_sales: 0,
+          total_sales_qty: 0,
+          purchase_packs: 0,
+          purchase_units: 0,
+          rmd_pct: 0,
+          items: [],
+        },
+        ...prev,
+      ];
+    });
+
+    setNewOutletName('');
+    setNewOutletCode('');
+    setNewOutletCity('');
+    setShowAddOutlet(false);
+    setQuery(rawName);
+    setActionNotice(`Added new outlet "${fullName}"`);
+    setTimeout(() => setActionNotice(null), 4000);
   };
 
   return (
@@ -395,8 +477,8 @@ export const OutletSearchPage: React.FC<OutletSearchPageProps> = ({ onSelectOutl
           )}
         </div>
 
-        {/* Result count */}
-        <div className="flex items-center justify-between text-xs text-slate-500 font-medium px-1">
+        {/* Result count & Quick Add Actions */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 font-medium px-1">
           <span>
             {totalOutlets === 0
               ? 'No outlets loaded yet — upload an Excel/CSV below'
@@ -404,7 +486,109 @@ export const OutletSearchPage: React.FC<OutletSearchPageProps> = ({ onSelectOutl
               ? `${searchResults.length} outlet${searchResults.length !== 1 ? 's' : ''} matched for "${query}"`
               : `${totalOutlets} outlets ready — click any outlet or type to filter`}
           </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAddOutlet((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add New Outlet (Master Franchise)
+            </button>
+          </div>
         </div>
+
+        {actionNotice && (
+          <div className="flex items-center gap-2 p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs font-semibold">
+            <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{actionNotice}</span>
+          </div>
+        )}
+
+        {/* Add New Outlet (Master Franchise) Panel */}
+        {showAddOutlet && (
+          <form
+            onSubmit={handleCreateOutlet}
+            className="bg-blue-50/70 border border-blue-200 rounded-xl p-4 space-y-3 shadow-sm"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Store className="w-4 h-4 text-blue-600" />
+                Add New Outlet via Master Franchise
+              </h3>
+              <button type="button" onClick={() => setShowAddOutlet(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Master Franchise</label>
+                <input
+                  type="text"
+                  list="mf-options"
+                  value={newMasterFranchise}
+                  onChange={(e) => setNewMasterFranchise(e.target.value)}
+                  placeholder="Master Franchise"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-blue-500"
+                />
+                <datalist id="mf-options">
+                  <option value="Master Franchise" />
+                  <option value="Surat Master Franchise" />
+                  <option value="Vadodara Master Franchise" />
+                  <option value="Ahmedabad Master Franchise" />
+                  <option value="Bharuch Master Franchise" />
+                  <option value="Direct" />
+                </datalist>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Outlet Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={newOutletName}
+                  onChange={(e) => setNewOutletName(e.target.value)}
+                  placeholder="e.g. (VESU) - ABC ENTERPRISE"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">Outlet Code</label>
+                <input
+                  type="text"
+                  value={newOutletCode}
+                  onChange={(e) => setNewOutletCode(e.target.value)}
+                  placeholder="e.g. OUT-075"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">City / Area</label>
+                <input
+                  type="text"
+                  value={newOutletCity}
+                  onChange={(e) => setNewOutletCity(e.target.value)}
+                  placeholder="e.g. Surat"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:border-blue-500"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAddOutlet(false)}
+                className="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+              >
+                Save Outlet
+              </button>
+            </div>
+          </form>
+        )}
 
         {/* Outlet Options List */}
         {totalOutlets > 0 && (

@@ -8,6 +8,7 @@ import {
 import { normalizeOutletStr, resolveCanonicalOutlet, isTotalRowLabel } from '../utils/outletFuzzy';
 import { isCoreFoodItem, CORE_FOOD_CATEGORIES, FoodCategory, getFoodCategory } from '../utils/coreFoodFilter';
 import { fuzzyMatch } from '../utils/fuzzySearch';
+import { parseExcelFileClientSide } from '../utils/clientExcelParser';
 import { RecipeModal } from '../components/RecipeModal';
 import { DEFAULT_RECIPE_BOM, findMatchingRecipe, RecipeBomItem } from '../utils/recipeBom';
 import {
@@ -23,7 +24,6 @@ import {
   CheckCircle2,
   Calendar,
   X,
-  Download,
 } from 'lucide-react';
 
 const isJunkItemName = (name: string): boolean => {
@@ -368,26 +368,12 @@ export const CategoryUploadPage: React.FC = () => {
     try {
       const uploaded: UploadResult[] = [];
       for (const file of fileArr) {
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('period_label', labelOverride || periodLabel || file.name);
-        formData.append('start_date', sdOverride || startDate || '');
-        formData.append('end_date', edOverride || endDate || '');
-        if (roleOverride) {
-          formData.append('report_type', roleOverride);
-        }
-
-        const res = await fetch('/api/excel-upload', {
-          method: 'POST',
-          body: formData,
+        const json = await parseExcelFileClientSide(file, {
+          periodLabel: labelOverride || periodLabel || file.name,
+          startDate: sdOverride || startDate || '',
+          endDate: edOverride || endDate || '',
+          reportType: roleOverride,
         });
-
-        if (!res.ok) {
-          const errBody = await res.json().catch(() => ({}));
-          throw new Error(errBody.detail || `Upload failed for ${file.name} (${res.status})`);
-        }
-
-        const json: UploadResult = await res.json();
         uploaded.push(json);
       }
 
@@ -653,7 +639,7 @@ export const CategoryUploadPage: React.FC = () => {
     Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
   const formatMeasureQty = (qty: number, sizeStr?: string, packs?: number): string => {
-    if (!qty || qty <= 0) return '—';
+    if (!qty || qty <= 0) return '';
     const raw = String(sizeStr || '').trim();
     const fmt = (val: number) =>
       Number.isInteger(val) ? val.toLocaleString() : val.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -777,34 +763,7 @@ export const CategoryUploadPage: React.FC = () => {
             />
           </label>
 
-          <button
-            type="button"
-            onClick={() => {
-              setActiveCategoryIdx(-1);
-              setActiveRawSheetIdx(0);
-              setSelectedOutlet('__ALL__');
-              setSelectedItem('__ALL_ITEMS__');
-              setItemSearch('');
-            }}
-            disabled={datasets.length === 0}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-semibold text-sm shadow-sm transition-colors"
-          >
-            <Layers className="w-4 h-4" />
-            <span>Merge All</span>
-          </button>
-
           {datasets.length > 0 && (
-            <>
-              <button
-                type="button"
-                onClick={handleDownloadExcel}
-                disabled={!activeData}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-semibold text-sm shadow-sm transition-colors"
-                title="Download Excel report with Sales, Purchase, Difference, and RM%"
-              >
-                <Download className="w-4 h-4" />
-                <span>Download Excel (RM%)</span>
-              </button>
               <button
                 type="button"
                 onClick={async () => {
@@ -828,7 +787,6 @@ export const CategoryUploadPage: React.FC = () => {
               <X className="w-4 h-4" />
               <span>Clear</span>
             </button>
-            </>
           )}
         </div>
       </div>
@@ -1287,7 +1245,7 @@ export const CategoryUploadPage: React.FC = () => {
               </div>
 
               {selectedItem !== '__SUMMARY__' && itemTypeFilter === 'all' ? (() => {
-                const salesRows = filteredAllOutletItems.filter(({ item }) => item.sales_qty > 0);
+                const salesRows = filteredAllOutletItems.filter(({ item }) => item.sales_qty > 0 || item.name.trim().toLowerCase() === 'oil');
                 const purchRows = filteredAllOutletItems.filter(({ item }) => item.purchase_packs > 0 || item.purchase_units > 0);
                 const totalS = salesRows.reduce((s, r) => s + r.item.sales_qty, 0);
                 const totalP = purchRows.reduce((s, r) => s + r.item.purchase_units, 0);
@@ -1363,7 +1321,7 @@ export const CategoryUploadPage: React.FC = () => {
                                     {item.name}
                                   </button>
                                 </td>
-                                <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{formatNum(item.sales_qty)}</td>
+                                <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{item.sales_qty > 0 ? formatNum(item.sales_qty) : ''}</td>
                                 <td className="py-2.5 px-3 text-right font-semibold text-blue-700 whitespace-nowrap">
                                   {formatMeasureQty(item.sales_qty, item.size)}
                                 </td>
@@ -1371,7 +1329,7 @@ export const CategoryUploadPage: React.FC = () => {
                             ))}
                             {salesRows.length === 0 && (
                               <tr>
-                                <td colSpan={4} className="py-8 text-center text-slate-400">No sales items match filter.</td>
+                                <td colSpan={4} className="py-8 text-center text-slate-400 font-bold tracking-widest">----</td>
                               </tr>
                             )}
                           </tbody>
@@ -1428,7 +1386,7 @@ export const CategoryUploadPage: React.FC = () => {
                             ))}
                             {purchRows.length === 0 && (
                               <tr>
-                                <td colSpan={4} className="py-8 text-center text-slate-400">No purchase items match filter.</td>
+                                <td colSpan={4} className="py-8 text-center text-slate-400 font-bold tracking-widest">----</td>
                               </tr>
                             )}
                           </tbody>
@@ -1652,7 +1610,7 @@ export const CategoryUploadPage: React.FC = () => {
                     <TrendingUp className="w-4 h-4 text-emerald-500" />
                   </div>
                   <div className="text-2xl font-bold text-emerald-700 mt-2">
-                    {formatNum(activeOutletData.summary.total_sales_qty)}
+                    {activeOutletData.summary.total_sales_qty > 0 ? formatNum(activeOutletData.summary.total_sales_qty) : '----'}
                   </div>
                 </div>
 
@@ -1661,7 +1619,9 @@ export const CategoryUploadPage: React.FC = () => {
                     <span>Sales Amount (₹)</span>
                   </div>
                   <div className="text-2xl font-bold text-emerald-900 mt-2">
-                    {formatAmt(outletAmountMap.get(activeOutletData.outlet)?.salesAmt || 0)}
+                    {(outletAmountMap.get(activeOutletData.outlet)?.salesAmt || 0) > 0
+                      ? formatAmt(outletAmountMap.get(activeOutletData.outlet)!.salesAmt)
+                      : '----'}
                   </div>
                 </div>
 
@@ -1671,7 +1631,7 @@ export const CategoryUploadPage: React.FC = () => {
                     <Package className="w-4 h-4 text-orange-500" />
                   </div>
                   <div className="text-2xl font-bold text-orange-700 mt-2">
-                    {formatNum(activeOutletData.summary.purchase_units)}
+                    {activeOutletData.summary.purchase_units > 0 ? formatNum(activeOutletData.summary.purchase_units) : '----'}
                   </div>
                 </div>
 
@@ -1680,7 +1640,9 @@ export const CategoryUploadPage: React.FC = () => {
                     <span>Purchase Amount (₹)</span>
                   </div>
                   <div className="text-2xl font-bold text-amber-900 mt-2">
-                    {formatAmt(outletAmountMap.get(activeOutletData.outlet)?.purchAmt || 0)}
+                    {(outletAmountMap.get(activeOutletData.outlet)?.purchAmt || 0) > 0
+                      ? formatAmt(outletAmountMap.get(activeOutletData.outlet)!.purchAmt)
+                      : '----'}
                   </div>
                 </div>
 
@@ -1798,7 +1760,7 @@ export const CategoryUploadPage: React.FC = () => {
                 </div>
 
                 {itemTypeFilter === 'all' ? (() => {
-                  const salesItems = filteredItems.filter((it) => it.sales_qty > 0);
+                  const salesItems = filteredItems.filter((it) => it.sales_qty > 0 || it.name.trim().toLowerCase() === 'oil');
                   const purchItems = filteredItems.filter((it) => it.purchase_packs > 0 || it.purchase_units > 0);
                   const totalS = salesItems.reduce((s, r) => s + r.sales_qty, 0);
                   const totalP = purchItems.reduce((s, r) => s + r.purchase_units, 0);
@@ -1902,7 +1864,7 @@ export const CategoryUploadPage: React.FC = () => {
                                       {item.name}
                                     </button>
                                   </td>
-                                  <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{formatNum(item.sales_qty)}</td>
+                                  <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{item.sales_qty > 0 ? formatNum(item.sales_qty) : ''}</td>
                                   <td className="py-2.5 px-3 text-right font-semibold text-blue-700 whitespace-nowrap">
                                     {formatMeasureQty(item.sales_qty, item.size)}
                                   </td>
@@ -1910,7 +1872,7 @@ export const CategoryUploadPage: React.FC = () => {
                               ))}
                               {salesItems.length === 0 && (
                                 <tr>
-                                  <td colSpan={3} className="py-8 text-center text-slate-400">No sales items for this outlet.</td>
+                                  <td colSpan={3} className="py-8 text-center text-slate-400 font-bold tracking-widest">----</td>
                                 </tr>
                               )}
                             </tbody>
@@ -1972,7 +1934,7 @@ export const CategoryUploadPage: React.FC = () => {
                               })}
                               {purchItems.length === 0 && (
                                 <tr>
-                                  <td colSpan={4} className="py-8 text-center text-slate-400">No purchase items for this outlet.</td>
+                                  <td colSpan={4} className="py-8 text-center text-slate-400 font-bold tracking-widest">----</td>
                                 </tr>
                               )}
                             </tbody>

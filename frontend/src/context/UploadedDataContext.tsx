@@ -1,6 +1,59 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { RecipeBomItem } from '../utils/recipeBom';
 
+const IDB_NAME = 'sppro_uploaded_store';
+const IDB_STORE = 'datasets';
+const IDB_KEY = 'current_datasets_v1';
+
+function idbLoadDatasets(): Promise<UploadResult[] | null> {
+  return new Promise((resolve) => {
+    try {
+      if (typeof indexedDB === 'undefined') {
+        resolve(null);
+        return;
+      }
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const store = tx.objectStore(IDB_STORE);
+        const getReq = store.get(IDB_KEY);
+        getReq.onsuccess = () => resolve(Array.isArray(getReq.result) ? getReq.result : null);
+        getReq.onerror = () => resolve(null);
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+function idbSaveDatasets(data: UploadResult[]): void {
+  try {
+    if (typeof indexedDB === 'undefined') return;
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) {
+        db.createObjectStore(IDB_STORE);
+      }
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(data, IDB_KEY);
+    };
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export interface ItemRow {
   name: string;
   size: string;
@@ -62,6 +115,8 @@ interface UploadedDataContextValue {
 }
 
 const UploadedDataContext = createContext<UploadedDataContextValue | undefined>(undefined);
+
+const LS_KEY = 'sppro_uploaded_datasets_v1';
 
 export const UploadedDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [datasets, setDatasets] = useState<UploadResult[]>([]);
