@@ -1120,7 +1120,6 @@ export const FranchisePage: React.FC = () => {
                       <th className="py-3 px-4">Food / Beverage Item</th>
                       <th className="py-3 px-4">Outlets Making It</th>
                       <th className="py-3 px-4 text-right">Qty Making / Sold</th>
-                      <th className="py-3 px-4">Raw Materials Used (g / kg / ml / L / pack / piece)</th>
                       <th className="py-3 px-4 text-right">Making (₹)</th>
                       <th className="py-3 px-4 text-right">Sale (₹)</th>
                       <th className="py-3 px-4 text-right">Profit (₹)</th>
@@ -1169,18 +1168,6 @@ export const FranchisePage: React.FC = () => {
                           ) : (
                             <span className="text-[10px] font-semibold text-slate-400">1 unit (recipe)</span>
                           )}
-                        </td>
-                        <td className="py-3 px-4 text-slate-700">
-                          <div className="flex flex-wrap gap-1">
-                            {row.rawMaterialSummary.map((txt, i) => (
-                              <span
-                                key={i}
-                                className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-medium"
-                              >
-                                {txt}
-                              </span>
-                            ))}
-                          </div>
                         </td>
                         <td className="py-3 px-4 text-right font-semibold text-rose-700 tabular-nums">
                           {fmtCurr(row.totalMaking)}

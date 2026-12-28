@@ -168,8 +168,20 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {recipe.ingredients.map((ing, i) => {
-                      const qInfo = formatIngredientQty(ing.name, recipe, effectiveQty);
+                    {recipe.ingredients.map((ing: any, i) => {
+                      const customIng = (recipe as any).customIngredients?.[i];
+                      let qInfo = formatIngredientQty(ing.name, recipe, effectiveQty);
+                      if (customIng && customIng.qty_per_unit !== undefined && customIng.unit) {
+                        const total = customIng.qty_per_unit * effectiveQty;
+                        const u = String(customIng.unit).trim();
+                        const main =
+                          u === 'g' && total >= 1000
+                            ? `${(total / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 })} kg`
+                            : u === 'ml' && total >= 1000
+                            ? `${(total / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 })} L`
+                            : `${total.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${u}`;
+                        qInfo = { main, sub: `${customIng.qty_per_unit} ${u}/unit` };
+                      }
                       return (
                         <tr key={i} className="hover:bg-slate-50/70">
                           <td className="py-2.5 px-4 font-semibold text-slate-800">{ing.name}</td>
