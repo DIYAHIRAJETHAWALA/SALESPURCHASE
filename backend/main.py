@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse
 from backend.database import init_db, SessionLocal
 from backend.models import Outlet, OutletAlias
 from backend.routers import (
-    outlets, imports, search, analytics, exports, settings, combined, excel_upload, outlet_management
+    outlets, imports, search, analytics, exports, settings, combined, excel_upload, outlet_management, factory_franchise
 )
 
 app = FastAPI(
@@ -34,6 +34,7 @@ app.include_router(settings.router)
 app.include_router(combined.router)
 app.include_router(excel_upload.router)
 app.include_router(outlet_management.router)
+app.include_router(factory_franchise.router)
 
 
 @app.get("/api/health")
