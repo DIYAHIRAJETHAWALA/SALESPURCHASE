@@ -638,63 +638,136 @@ export const CategoryUploadPage: React.FC = () => {
   const formatNum = (n: number) =>
     Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
-  const formatMeasureQty = (qty: number, sizeStr?: string, packs?: number): string => {
-    if (!qty || qty <= 0) return '';
+  const computeRealMeasure = (
+    qty: number,
+    sizeStr?: string,
+    packs?: number,
+    itemName?: string,
+    kind: 'sales' | 'purchase' = 'sales'
+  ): { baseVal: number; baseUnit: 'g' | 'ml' | 'sachet' | 'pcs'; display: string } => {
+    if (!qty || qty <= 0) return { baseVal: 0, baseUnit: 'pcs', display: '' };
     const raw = String(sizeStr || '').trim();
+    const lowName = String(itemName || '').toLowerCase();
     const fmt = (val: number) =>
       Number.isInteger(val) ? val.toLocaleString() : val.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
+    const formatOut = (baseVal: number, baseUnit: 'g' | 'ml' | 'sachet' | 'pcs') => {
+      if (baseUnit === 'g') {
+        return baseVal >= 1000 ? `${fmt(baseVal / 1000)} kg` : `${fmt(baseVal)} g`;
+      }
+      if (baseUnit === 'ml') {
+        return baseVal >= 1000 ? `${fmt(baseVal / 1000)} L` : `${fmt(baseVal)} ml`;
+      }
+      if (baseUnit === 'sachet') {
+        return `${fmt(baseVal)} sachet (${fmt(baseVal / 20)} pkt)`;
+      }
+      return `${fmt(baseVal)} pcs`;
+    };
+
+    // 1. Explicit size string with '=' (e.g. "1 pkt = 2.5 kg")
     if (raw.includes('=')) {
-      const segments = raw.split('=').map((s) => s.trim());
-      const lastSeg = segments[segments.length - 1] || '';
+      const lastSeg = raw.split('=').map((s) => s.trim()).pop() || '';
       const m = lastSeg.match(/(\d+(?:\.\d+)?)\s*(kg|g|gm|gms|ml|l|ltr|litre|litres|pcs|pc|pic|pics)/i);
       if (m) {
         const val = parseFloat(m[1]);
-        const unit = m[2].toLowerCase();
-        const baseCount = packs && packs > 0 ? packs : qty;
-        if (unit === 'kg') return `${fmt(baseCount * val)} kg`;
-        if (unit === 'g' || unit === 'gm' || unit === 'gms') {
-          const totalG = baseCount * val;
-          return totalG >= 1000 ? `${fmt(totalG / 1000)} kg` : `${fmt(totalG)} g`;
-        }
-        if (unit === 'l' || unit === 'ltr' || unit === 'litre' || unit === 'litres') {
-          return `${fmt(baseCount * val)} L`;
-        }
-        if (unit === 'ml') {
-          const totalMl = qty * val;
-          return totalMl >= 1000 ? `${fmt(totalMl / 1000)} L` : `${fmt(totalMl)} ml`;
-        }
-        return `${fmt(qty)} pcs`;
+        const u = m[2].toLowerCase();
+        const count = packs && packs > 0 ? packs : qty;
+        if (u === 'kg') return { baseVal: count * val * 1000, baseUnit: 'g', display: formatOut(count * val * 1000, 'g') };
+        if (u === 'g' || u === 'gm' || u === 'gms') return { baseVal: count * val, baseUnit: 'g', display: formatOut(count * val, 'g') };
+        if (u === 'l' || u === 'ltr' || u === 'litre' || u === 'litres') return { baseVal: count * val * 1000, baseUnit: 'ml', display: formatOut(count * val * 1000, 'ml') };
+        if (u === 'ml') return { baseVal: qty * val, baseUnit: 'ml', display: formatOut(qty * val, 'ml') };
+        return { baseVal: qty, baseUnit: 'pcs', display: formatOut(qty, 'pcs') };
       }
     }
 
+    // 2. Explicit unit in size string (e.g. "250ml", "2.5 kg")
     const matches = [...raw.matchAll(/(\d+(?:\.\d+)?)\s*(kg|g|gm|gms|ml|l|ltr|litre|litres|pcs|pc|pic|pics)/gi)];
     if (matches.length > 0) {
       const wv = matches.find((x) => /^(kg|g|gm|gms|ml|l|ltr|litre|litres)$/i.test(x[2])) || matches[matches.length - 1];
       const val = parseFloat(wv[1]);
-      const unit = wv[2].toLowerCase();
-      if (unit === 'kg') return `${fmt(qty * val)} kg`;
-      if (unit === 'g' || unit === 'gm' || unit === 'gms') {
-        const totalG = qty * val;
-        return totalG >= 1000 ? `${fmt(totalG / 1000)} kg` : `${fmt(totalG)} g`;
-      }
-      if (unit === 'l' || unit === 'ltr' || unit === 'litre' || unit === 'litres') {
-        return `${fmt(qty * val)} L`;
-      }
-      if (unit === 'ml') {
-        const totalMl = qty * val;
-        return totalMl >= 1000 ? `${fmt(totalMl / 1000)} L` : `${fmt(totalMl)} ml`;
-      }
-      return `${fmt(qty * val)} pcs`;
+      const u = wv[2].toLowerCase();
+      if (u === 'kg') return { baseVal: qty * val * 1000, baseUnit: 'g', display: formatOut(qty * val * 1000, 'g') };
+      if (u === 'g' || u === 'gm' || u === 'gms') return { baseVal: qty * val, baseUnit: 'g', display: formatOut(qty * val, 'g') };
+      if (u === 'l' || u === 'ltr' || u === 'litre' || u === 'litres') return { baseVal: qty * val * 1000, baseUnit: 'ml', display: formatOut(qty * val * 1000, 'ml') };
+      if (u === 'ml') return { baseVal: qty * val, baseUnit: 'ml', display: formatOut(qty * val, 'ml') };
+      return { baseVal: qty * val, baseUnit: 'pcs', display: formatOut(qty * val, 'pcs') };
     }
 
-    if (/^\d+(?:\.\d+)?$/.test(raw)) {
-      const mult = parseFloat(raw);
-      return `${fmt(qty * mult)} pcs`;
+    // 3. Automatic real-world math by item type & Sales vs Purchase
+    if (lowName.includes('fries')) {
+      if (kind === 'purchase') {
+        const kg = packs && packs > 0 ? packs * 2.5 : qty * 2.5;
+        return { baseVal: kg * 1000, baseUnit: 'g', display: formatOut(kg * 1000, 'g') };
+      }
+      // Sales: 100g per plate
+      return { baseVal: qty * 100, baseUnit: 'g', display: formatOut(qty * 100, 'g') };
     }
-
-    return `${fmt(qty)} pcs`;
+    if (lowName.includes('coffee') || lowName.includes('chocolate') || lowName.includes('choclet')) {
+      if (kind === 'purchase' || lowName.includes('pouch') || lowName.includes('premix') || lowName.includes('powder')) {
+        // 1 pouch = 500ml
+        return { baseVal: qty * 500, baseUnit: 'ml', display: formatOut(qty * 500, 'ml') };
+      }
+      const mlPerCup =
+        lowName.includes('35') || lowName.includes('45') || lowName.includes('large') || lowName.includes('bigger')
+          ? 350
+          : lowName.includes('30') || lowName.includes('29') || lowName.includes('medium') || lowName.includes('big')
+          ? 300
+          : 250;
+      return { baseVal: qty * mlPerCup, baseUnit: 'ml', display: formatOut(qty * mlPerCup, 'ml') };
+    }
+    if (lowName.includes('mayo') || lowName.includes('ketchup') || lowName.includes('sachet')) {
+      const sachets = kind === 'purchase' && packs && packs > 0 ? packs * 20 : qty;
+      return { baseVal: sachets, baseUnit: 'sachet', display: formatOut(sachets, 'sachet') };
+    }
+    if (lowName.includes('mozzarella')) {
+      const g = (kind === 'purchase' ? qty * 2 : qty * 0.04) * 1000; // 2kg pack vs 40g per pizza
+      return { baseVal: g, baseUnit: 'g', display: formatOut(g, 'g') };
+    }
+    if (lowName.includes('chutney') || lowName.includes('chatni')) {
+      const g = (kind === 'purchase' ? qty : qty * 0.02) * 1000; // 1kg pack vs 20g per item
+      return { baseVal: g, baseUnit: 'g', display: formatOut(g, 'g') };
+    }
+    if (lowName.includes('jain') && lowName.includes('tikki')) {
+      const pcs = qty * 24;
+      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(qty)} pkt)` };
+    }
+    if (lowName.includes('tikki')) {
+      const pcs = qty * 6;
+      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(qty)} pkt)` };
+    }
+    if (lowName.includes('bun')) {
+      const pcs = qty * 6;
+      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(qty)} pkt)` };
+    }
+    if (lowName.includes('garlic')) {
+      const pcs = qty * 15;
+      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(qty)} pkt)` };
+    }
+    if (lowName.includes('bread') || lowName.includes('base')) {
+      const pcs = qty * 4;
+      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(qty)} pkt)` };
+    }
+    if (lowName.includes('patty')) {
+      const pcs = qty * 20;
+      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(qty)} pkt)` };
+    }
+    if (lowName.includes('dip')) {
+      const pcs = qty * 50;
+      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(qty)} pkt)` };
+    }
+    if (kind === 'purchase' && packs && packs > 0 && packs !== qty) {
+      return { baseVal: qty, baseUnit: 'pcs', display: `${fmt(packs)} pkt (${fmt(qty)} pcs)` };
+    }
+    return { baseVal: qty, baseUnit: 'pcs', display: formatOut(qty, 'pcs') };
   };
+
+  const formatMeasureQty = (
+    qty: number,
+    sizeStr?: string,
+    packs?: number,
+    itemName?: string,
+    kind: 'sales' | 'purchase' = 'sales'
+  ): string => computeRealMeasure(qty, sizeStr, packs, itemName, kind).display;
 
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -1291,7 +1364,7 @@ export const CategoryUploadPage: React.FC = () => {
                               <th className="py-2.5 px-3">Outlet</th>
                               <th className="py-2.5 px-3">Food Item Name</th>
                               <th className="py-2.5 px-3 text-right">Sales Qty</th>
-                              <th className="py-2.5 px-3 text-right">Weight / Vol</th>
+                              <th className="py-2.5 px-3 text-right">Used (Weight / Vol)</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
@@ -1323,7 +1396,7 @@ export const CategoryUploadPage: React.FC = () => {
                                 </td>
                                 <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{item.sales_qty > 0 ? formatNum(item.sales_qty) : ''}</td>
                                 <td className="py-2.5 px-3 text-right font-semibold text-blue-700 whitespace-nowrap">
-                                  {formatMeasureQty(item.sales_qty, item.size)}
+                                  {formatMeasureQty(item.sales_qty, item.size, undefined, item.name, 'sales')}
                                 </td>
                               </tr>
                             ))}
@@ -1363,7 +1436,7 @@ export const CategoryUploadPage: React.FC = () => {
                               <th className="py-2.5 px-3">Outlet</th>
                               <th className="py-2.5 px-3">Food Item Name</th>
                               <th className="py-2.5 px-3 text-right">Purchase Qty</th>
-                              <th className="py-2.5 px-3 text-right">Weight / Vol</th>
+                              <th className="py-2.5 px-3 text-right">Bought (Weight / Vol)</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
@@ -1380,7 +1453,7 @@ export const CategoryUploadPage: React.FC = () => {
                                 </td>
                                 <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_units)}</td>
                                 <td className="py-2.5 px-3 text-right font-semibold text-amber-800 whitespace-nowrap">
-                                  {formatMeasureQty(item.purchase_units, item.size, item.purchase_packs)}
+                                  {formatMeasureQty(item.purchase_units, item.size, item.purchase_packs, item.name, 'purchase')}
                                 </td>
                               </tr>
                             ))}

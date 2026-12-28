@@ -615,17 +615,6 @@ export const FranchisePage: React.FC = () => {
             <span>Add Recipe</span>
           </button>
 
-          <button
-            onClick={() => {
-              setActiveTab('entries');
-              setShowAddSaleForm(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Food Sale</span>
-          </button>
-
           {hasData && (
             <a
               href="/api/factory-franchise/export?scope=franchise"

@@ -78,7 +78,10 @@ function formatIngredientQty(ingName: string, recipe: RecipeBomItem, effectiveQt
   if (ing.includes('MOZZARELLA')) {
     return { main: `${fmt(effectiveQty)}x`, sub: '1pkt=2kg' };
   }
-  if (ing.includes('MAYO') || ing.includes('CHATNI')) {
+  if (ing.includes('MAYO') || ing.includes('KETCHUP')) {
+    return { main: `${fmt(effectiveQty)} sachet`, sub: `${fmt(effectiveQty / 20, 2)} pkt (20 sachet)` };
+  }
+  if (ing.includes('CHATNI')) {
     return { main: `${fmt(effectiveQty)}x`, sub: '1=1kg' };
   }
   return { main: `${fmt(effectiveQty)}x` };
