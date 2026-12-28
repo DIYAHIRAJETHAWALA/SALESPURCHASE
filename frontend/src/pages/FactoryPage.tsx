@@ -14,8 +14,11 @@ import {
   Package,
   IndianRupee,
   Layers,
+  ChefHat,
 } from 'lucide-react';
 import {
+  CustomRecipe,
+  CustomRecipeIngredient,
   FactoryFranchiseData,
   FactorySaleRecord,
   fetchFactoryFranchiseData,
@@ -23,10 +26,36 @@ import {
   addFactorySale,
   updateFactorySale,
   deleteFactorySale,
+  saveCustomRecipe,
+  deleteCustomRecipe,
 } from '../api';
 import { fuzzyMatch } from '../utils/fuzzySearch';
+import { DEFAULT_RECIPE_BOM, findMatchingRecipe, RecipeBomItem } from '../utils/recipeBom';
+import { RecipeModal } from '../components/RecipeModal';
 
-type FactoryTab = 'by_mf' | 'by_franchise' | 'by_material' | 'entries';
+type FactoryTab = 'by_mf' | 'by_franchise' | 'by_material' | 'recipes' | 'entries';
+
+const UNIT_OPTIONS = ['g', 'kg', 'ml', 'L', 'pack', 'piece'] as const;
+const RECIPE_CATEGORY_OPTIONS = [
+  'Burgers',
+  'Sandwiches',
+  'French Fries',
+  'Beverages',
+  'Pizzas',
+  'Garlic Bread',
+];
+
+const emptyRecipeForm = () => ({
+  name: '',
+  category: 'Burgers',
+  size: 'Standard',
+  cheese: 'No Cheese',
+  sale_price: 50,
+  ingredients: [
+    { name: 'Bun / Bread', qty_per_unit: 1, unit: 'piece', cost: 6 },
+    { name: 'Patty / Tikki', qty_per_unit: 1, unit: 'piece', cost: 6 },
+  ] as CustomRecipeIngredient[],
+});
 
 const fmtNum = (n: number | null | undefined) =>
   n === null || n === undefined
@@ -74,10 +103,32 @@ export const FactoryPage: React.FC = () => {
   const [editForm, setEditForm] = useState(emptyForm());
   const [saving, setSaving] = useState<boolean>(false);
 
+  // Food Items & Recipes state
+  const [dbRecipeBom, setDbRecipeBom] = useState<RecipeBomItem[]>([]);
+  const [recipeCategory, setRecipeCategory] = useState<string>('All');
+  const [showAddRecipeForm, setShowAddRecipeForm] = useState<boolean>(false);
+  const [recipeForm, setRecipeForm] = useState(emptyRecipeForm());
+  const [modalRecipe, setModalRecipe] = useState<{
+    recipe: RecipeBomItem | null;
+    clickedItemName: string;
+    qtySold: number;
+    outletName?: string;
+  } | null>(null);
+
   useEffect(() => {
     setLoading(true);
-    fetchFactoryFranchiseData()
-      .then((res) => setData(res))
+    Promise.all([
+      fetchFactoryFranchiseData(),
+      fetch('/api/analytics/recipe-bom')
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null),
+    ])
+      .then(([res, bomJson]) => {
+        setData(res);
+        if (bomJson && Array.isArray(bomJson.recipes) && bomJson.recipes.length > 0) {
+          setDbRecipeBom(bomJson.recipes);
+        }
+      })
       .catch((e) => setError(e.message || 'Failed to load data'))
       .finally(() => setLoading(false));
   }, []);
@@ -239,6 +290,97 @@ export const FactoryPage: React.FC = () => {
     return Array.from(map.values()).sort((a, b) => b.totalAmount - a.totalAmount || b.totalQty - a.totalQty);
   }, [filteredRecords]);
 
+  // Food Items & Recipes (merged for Factory page)
+  const allRecipes = useMemo<(RecipeBomItem & { id?: string; is_custom?: boolean; customIngredients?: CustomRecipeIngredient[] })[]>(() => {
+    const customList = (data?.custom_recipes || []).map((cr: CustomRecipe) => ({
+      id: cr.id,
+      name: cr.name,
+      category: cr.category,
+      size: cr.size,
+      cheese: cr.cheese,
+      ingredients: cr.ingredients.map((i) => ({ name: i.name, cost: i.cost })),
+      customIngredients: cr.ingredients,
+      making_cost: cr.making_cost,
+      sale_price: cr.sale_price,
+      profit: cr.profit,
+      rm_pct: cr.rm_pct,
+      margin_pct: cr.margin_pct,
+      classification: cr.classification,
+      is_custom: true,
+    }));
+    const baseBom = dbRecipeBom.length > 0 ? dbRecipeBom : DEFAULT_RECIPE_BOM;
+    const customNames = new Set(customList.map((c) => c.name.toLowerCase()));
+    return [...customList, ...baseBom.filter((b) => !customNames.has(b.name.toLowerCase()))];
+  }, [data?.custom_recipes, dbRecipeBom]);
+
+  const recipeCategories = useMemo(() => ['All', ...Array.from(new Set(allRecipes.map((r) => r.category)))], [allRecipes]);
+
+  const filteredFranchiseSales = useMemo(() => {
+    const rows = data?.franchise_sales || [];
+    return rows.filter((r) => {
+      if (selectedFranchise !== '__ALL__' && (r.franchise || 'Other / Direct') !== selectedFranchise) return false;
+      if (selectedOutlet !== '__ALL__' && r.outlet !== selectedOutlet) return false;
+      if (selectedPeriod !== '__ALL__' && r.period !== selectedPeriod) return false;
+      return true;
+    });
+  }, [data, selectedFranchise, selectedOutlet, selectedPeriod]);
+
+  const recipeTableRows = useMemo(() => {
+    return allRecipes
+      .filter((rec) => {
+        if (recipeCategory !== 'All' && rec.category.toLowerCase() !== recipeCategory.toLowerCase()) return false;
+        if (searchText.trim() && !fuzzyMatch(searchText.trim(), rec.name, rec.category)) return false;
+        return true;
+      })
+      .map((rec) => {
+        const matchedSales = filteredFranchiseSales.filter((s) => {
+          const m = findMatchingRecipe(s.food_item, [rec]);
+          return m !== null || s.food_item.toLowerCase().trim() === rec.name.toLowerCase().trim();
+        });
+        const qtySold = matchedSales.reduce((sum, s) => sum + (s.total_qty || 0), 0);
+        const outletsMaking = Array.from(new Set(matchedSales.map((s) => s.outlet)));
+        const effQty = qtySold > 0 ? qtySold : 1;
+        const totalMaking = rec.making_cost * effQty;
+        const totalSale = matchedSales.reduce((sum, s) => sum + (s.sales_amount || 0), 0) || rec.sale_price * effQty;
+        const totalProfit = totalSale - totalMaking;
+        const marginPct = totalSale > 0 ? (totalProfit * 100) / totalSale : rec.margin_pct;
+        return { recipe: rec, qtySold, hasSales: qtySold > 0, outletsMaking, totalMaking, totalSale, totalProfit, marginPct };
+      });
+  }, [allRecipes, filteredFranchiseSales, recipeCategory, searchText]);
+
+  const handleAddRecipeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!recipeForm.name.trim()) {
+      setError('Please enter a Food Item / Recipe name.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      const res = await saveCustomRecipe(recipeForm);
+      setData(res.data);
+      setRecipeForm(emptyRecipeForm());
+      setShowAddRecipeForm(false);
+    } catch (e: any) {
+      setError(e.message || 'Failed to save recipe');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteRecipe = async (id: string) => {
+    setSaving(true);
+    setError('');
+    try {
+      const res = await deleteCustomRecipe(id);
+      setData(res.data);
+    } catch (e: any) {
+      setError(e.message || 'Failed to delete recipe');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
   const pagedRecords = filteredRecords.slice((page - 1) * pageSize, page * pageSize);
 
@@ -334,6 +476,17 @@ export const FactoryPage: React.FC = () => {
               <Zap className="w-4 h-4" />
             )}
             <span>{syncing ? 'Loading Data...' : '1-Click Get Sales & Purchase'}</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setActiveTab('recipes');
+              setShowAddRecipeForm(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-600 text-white font-semibold text-sm hover:bg-amber-700 transition-all cursor-pointer"
+          >
+            <ChefHat className="w-4 h-4" />
+            <span>Add Recipe</span>
           </button>
 
           <button
@@ -462,6 +615,14 @@ export const FactoryPage: React.FC = () => {
                   }`}
                 >
                   By Raw Material ({byMaterial.length})
+                </button>
+                <button
+                  onClick={() => setActiveTab('recipes')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    activeTab === 'recipes' ? 'bg-white text-amber-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Food Items &amp; Recipes ({recipeTableRows.length})
                 </button>
                 <button
                   onClick={() => setActiveTab('entries')}
@@ -719,6 +880,143 @@ export const FactoryPage: React.FC = () => {
             </div>
           )}
 
+          {/* Add Recipe Form */}
+          {showAddRecipeForm && (
+            <form onSubmit={handleAddRecipeSubmit} className="bg-amber-50/80 border border-amber-200 rounded-2xl p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-amber-900 flex items-center gap-2">
+                  <ChefHat className="w-4 h-4" />
+                  <span>Add Custom Food Recipe (with g / kg / ml / L / pack / piece)</span>
+                </h3>
+                <button type="button" onClick={() => setShowAddRecipeForm(false)} className="text-slate-500 hover:text-slate-700">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <input
+                  type="text"
+                  required
+                  placeholder="Food Item / Recipe Name *"
+                  value={recipeForm.name}
+                  onChange={(e) => setRecipeForm({ ...recipeForm, name: e.target.value })}
+                  className="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+                />
+                <select
+                  value={recipeForm.category}
+                  onChange={(e) => setRecipeForm({ ...recipeForm, category: e.target.value })}
+                  className="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+                >
+                  {RECIPE_CATEGORY_OPTIONS.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  placeholder="Size / Variant"
+                  value={recipeForm.size}
+                  onChange={(e) => setRecipeForm({ ...recipeForm, size: e.target.value })}
+                  className="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+                />
+                <input
+                  type="number"
+                  step="any"
+                  required
+                  placeholder="Sale Price (₹)"
+                  value={recipeForm.sale_price}
+                  onChange={(e) => setRecipeForm({ ...recipeForm, sale_price: Number(e.target.value) })}
+                  className="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+                />
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase text-amber-900">Raw Materials Needed Per 1 Unit</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRecipeForm({
+                        ...recipeForm,
+                        ingredients: [...recipeForm.ingredients, { name: '', qty_per_unit: 1, unit: 'g', cost: 0 }],
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Raw Material</span>
+                  </button>
+                </div>
+                {recipeForm.ingredients.map((ing, idx) => (
+                  <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Raw Material"
+                      value={ing.name}
+                      onChange={(e) => {
+                        const next = [...recipeForm.ingredients];
+                        next[idx] = { ...next[idx], name: e.target.value };
+                        setRecipeForm({ ...recipeForm, ingredients: next });
+                      }}
+                      className="col-span-5 px-3 py-1.5 text-sm border border-slate-200 rounded-lg bg-white"
+                    />
+                    <input
+                      type="number"
+                      step="any"
+                      placeholder="Qty"
+                      value={ing.qty_per_unit}
+                      onChange={(e) => {
+                        const next = [...recipeForm.ingredients];
+                        next[idx] = { ...next[idx], qty_per_unit: Number(e.target.value) };
+                        setRecipeForm({ ...recipeForm, ingredients: next });
+                      }}
+                      className="col-span-2 px-3 py-1.5 text-sm border border-slate-200 rounded-lg bg-white text-right"
+                    />
+                    <select
+                      value={ing.unit}
+                      onChange={(e) => {
+                        const next = [...recipeForm.ingredients];
+                        next[idx] = { ...next[idx], unit: e.target.value };
+                        setRecipeForm({ ...recipeForm, ingredients: next });
+                      }}
+                      className="col-span-2 px-2 py-1.5 text-sm border border-slate-200 rounded-lg bg-white"
+                    >
+                      {UNIT_OPTIONS.map((u) => (
+                        <option key={u} value={u}>{u}</option>
+                      ))}
+                    </select>
+                    <input
+                      type="number"
+                      step="any"
+                      placeholder="Cost (₹)"
+                      value={ing.cost}
+                      onChange={(e) => {
+                        const next = [...recipeForm.ingredients];
+                        next[idx] = { ...next[idx], cost: Number(e.target.value) };
+                        setRecipeForm({ ...recipeForm, ingredients: next });
+                      }}
+                      className="col-span-2 px-3 py-1.5 text-sm border border-slate-200 rounded-lg bg-white text-right"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setRecipeForm({ ...recipeForm, ingredients: recipeForm.ingredients.filter((_, i) => i !== idx) })}
+                      className="col-span-1 p-1.5 text-rose-600 hover:bg-rose-100 rounded-lg justify-self-center cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-4 py-2 rounded-xl bg-amber-600 text-white text-sm font-semibold hover:bg-amber-700 disabled:opacity-60 cursor-pointer"
+                >
+                  {saving ? 'Saving Recipe...' : 'Save Recipe'}
+                </button>
+              </div>
+            </form>
+          )}
+
           {/* Tab 2: By Raw Material */}
           {activeTab === 'by_material' && (
             <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
@@ -745,6 +1043,103 @@ export const FactoryPage: React.FC = () => {
                         <td className="px-4 py-3 text-right font-mono">{fmtNum(row.totalPacks)}</td>
                         <td className="px-4 py-3 text-right font-semibold text-emerald-700">{fmtCurr(row.totalAmount)}</td>
                         <td className="px-4 py-3 text-right">{row.outlets.size}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Tab 2.5: Food Items & Recipes */}
+          {activeTab === 'recipes' && (
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+              <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto">
+                {recipeCategories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setRecipeCategory(cat)}
+                    className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                      recipeCategory === cat
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+              <div className="overflow-x-auto max-h-[650px]">
+                <table className="w-full text-left text-xs">
+                  <thead className="sticky top-0 bg-slate-100 text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200 z-10">
+                    <tr>
+                      <th className="py-3 px-4">Category</th>
+                      <th className="py-3 px-4">Food / Beverage Item (Click for Recipe)</th>
+                      <th className="py-3 px-4">Outlets Making It</th>
+                      <th className="py-3 px-4 text-right">Qty Making / Sold</th>
+                      <th className="py-3 px-4 text-right">Making (₹)</th>
+                      <th className="py-3 px-4 text-right">Sale (₹)</th>
+                      <th className="py-3 px-4 text-right">Profit (₹)</th>
+                      <th className="py-3 px-4 text-center">Margin %</th>
+                      <th className="py-3 px-4 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {recipeTableRows.map((row, idx) => (
+                      <tr
+                        key={`${row.recipe.category}-${row.recipe.name}-${idx}`}
+                        onClick={() =>
+                          setModalRecipe({
+                            recipe: row.recipe,
+                            clickedItemName: row.recipe.name,
+                            qtySold: row.hasSales ? row.qtySold : 1,
+                            outletName: selectedOutlet !== '__ALL__' ? selectedOutlet : undefined,
+                          })
+                        }
+                        className="hover:bg-amber-50/40 transition cursor-pointer"
+                      >
+                        <td className="py-3 px-4 font-semibold text-slate-700">{row.recipe.category}</td>
+                        <td className="py-3 px-4 font-bold text-blue-700 hover:underline">
+                          {row.recipe.name}
+                          {row.recipe.is_custom && (
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px]">
+                              Custom
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-slate-600 max-w-[180px]">
+                          {row.outletsMaking.length > 0 ? (
+                            <span className="text-slate-800 font-medium">
+                              {row.outletsMaking.slice(0, 3).join(', ')}
+                              {row.outletsMaking.length > 3 ? ` +${row.outletsMaking.length - 3} more` : ''}
+                            </span>
+                          ) : selectedOutlet !== '__ALL__' ? (
+                            <span className="text-slate-400">{selectedOutlet} (0 sold)</span>
+                          ) : (
+                            <span className="text-slate-400">Recipe template</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-right font-bold text-slate-800 tabular-nums">
+                          {row.hasSales ? row.qtySold.toLocaleString() : <span className="text-[10px] font-semibold text-slate-400">1 unit (recipe)</span>}
+                        </td>
+                        <td className="py-3 px-4 text-right font-semibold text-rose-700 tabular-nums">{fmtCurr(row.totalMaking)}</td>
+                        <td className="py-3 px-4 text-right font-bold text-slate-900 tabular-nums">{fmtCurr(row.totalSale)}</td>
+                        <td className="py-3 px-4 text-right font-bold text-emerald-700 tabular-nums">{fmtCurr(row.totalProfit)}</td>
+                        <td className="py-3 px-4 text-center font-extrabold text-blue-700 tabular-nums">{row.marginPct.toFixed(1)}%</td>
+                        <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                          {row.recipe.is_custom && row.recipe.id ? (
+                            <button
+                              onClick={() => handleDeleteRecipe(row.recipe.id!)}
+                              className="p-1.5 text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
+                              title="Delete custom recipe"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          ) : (
+                            <span className="text-slate-300">—</span>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -919,6 +1314,15 @@ export const FactoryPage: React.FC = () => {
             </div>
           )}
         </>
+      )}
+      {modalRecipe && (
+        <RecipeModal
+          recipe={modalRecipe.recipe}
+          clickedItemName={modalRecipe.clickedItemName}
+          qtySold={modalRecipe.qtySold}
+          outlets={modalRecipe.outletName ? [modalRecipe.outletName] : undefined}
+          onClose={() => setModalRecipe(null)}
+        />
       )}
     </div>
   );
