@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { RecipeBomItem } from '../utils/recipeBom';
 
 export interface ItemRow {
@@ -64,8 +64,18 @@ interface UploadedDataContextValue {
 const UploadedDataContext = createContext<UploadedDataContextValue | undefined>(undefined);
 
 export const UploadedDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Temporary in-memory state: cleared automatically on page refresh or reopen
   const [datasets, setDatasets] = useState<UploadResult[]>([]);
+
+  useEffect(() => {
+    fetch('/api/saved')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json && Array.isArray(json.datasets) && json.datasets.length > 0) {
+          setDatasets(json.datasets);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <UploadedDataContext.Provider value={{ datasets, setDatasets }}>

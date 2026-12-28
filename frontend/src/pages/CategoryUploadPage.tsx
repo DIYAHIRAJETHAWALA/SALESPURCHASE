@@ -391,11 +391,21 @@ export const CategoryUploadPage: React.FC = () => {
         uploaded.push(json);
       }
 
-      setDatasets((prev) => {
-        const existing = new Map(prev.map((d) => [d.filename, d]));
-        for (const u of uploaded) existing.set(u.filename, u);
-        return [...existing.values()];
-      });
+      const existing = new Map(datasets.map((d) => [d.filename, d]));
+      for (const u of uploaded) existing.set(u.filename, u);
+      const nextDatasets = [...existing.values()];
+      setDatasets(nextDatasets);
+      // Persist uploaded Excels to SQLite and sync Factory, Franchise & Dashboard pages
+      try {
+        await fetch('/api/saved', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ datasets: nextDatasets }),
+        });
+        await fetch('/api/factory-franchise/sync', { method: 'POST' });
+      } catch {
+        // Non-blocking sync fallback
+      }
       // Always switch to Merged view after upload so ALL files are visible together
       setActiveCategoryIdx(-1);
       setActiveRawSheetIdx(0);
@@ -707,10 +717,10 @@ export const CategoryUploadPage: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
             <FileSpreadsheet className="w-7 h-7 text-blue-600" />
-            <span>Universal Excel &amp; CSV Viewer</span>
+            <span>SP Difference</span>
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Upload Sales &amp; Purchase Excel/CSV files temporarily for this session to inspect RM %, Difference, and download reports (cleared automatically on refresh).
+            Upload Sales &amp; Purchase Excel/CSV files to inspect RM %, Difference, and automatically sync data across Dashboard, Factory, and Franchise pages.
           </p>
         </div>
 
@@ -797,13 +807,21 @@ export const CategoryUploadPage: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                 setDatasets([]);
                 setActiveCategoryIdx(-1);
                 setSelectedOutlet('');
                 setSelectedItem('__ALL_ITEMS__');
                 setItemSearch('');
                 setError(null);
+                try {
+                  await fetch('/api/saved', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ datasets: [] }),
+                  });
+                  await fetch('/api/factory-franchise/sync', { method: 'POST' });
+                } catch {}
               }}
               className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm transition-colors"
             >

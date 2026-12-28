@@ -220,3 +220,170 @@ export async function resetDatabase(): Promise<any> {
   if (!res.ok) throw new Error('Failed to reset database');
   return res.json();
 }
+
+// ---------------------------------------------------------------------------
+// Factory & Franchise Unified 1-Click Sync + Direct Editing API
+// ---------------------------------------------------------------------------
+
+export interface FactorySaleRecord {
+  id: string;
+  period: string;
+  franchise?: string;
+  outlet: string;
+  raw_material: string;
+  category: string;
+  qty: number;
+  packs: number | null;
+  unit: string;
+  amount: number;
+  source: string;
+}
+
+export interface FranchiseSaleRecord {
+  id: string;
+  period: string;
+  franchise?: string;
+  outlet: string;
+  food_item: string;
+  category: string;
+  individual_qty: number;
+  combo_qty: number;
+  total_qty: number;
+  unit: string;
+  sales_amount: number;
+  making_cost_per_unit: number | null;
+  source: string;
+}
+
+export interface CustomRecipeIngredient {
+  name: string;
+  qty_per_unit: number;
+  unit: string; // 'g' | 'kg' | 'ml' | 'L' | 'pack' | 'piece'
+  cost: number;
+}
+
+export interface CustomRecipe {
+  id: string;
+  name: string;
+  category: string;
+  size: string;
+  cheese: string;
+  ingredients: CustomRecipeIngredient[];
+  making_cost: number;
+  sale_price: number;
+  profit: number;
+  rm_pct: number;
+  margin_pct: number;
+  classification: string;
+  is_custom?: boolean;
+}
+
+export interface FactoryFranchiseData {
+  synced: boolean;
+  last_synced_at: string | null;
+  factory_sales: FactorySaleRecord[];
+  franchise_sales: FranchiseSaleRecord[];
+  custom_recipes?: CustomRecipe[];
+  franchises?: string[];
+  outlets: string[];
+  periods: string[];
+  categories: string[];
+  raw_materials: string[];
+  food_items: string[];
+}
+
+export async function fetchFactoryFranchiseData(): Promise<FactoryFranchiseData> {
+  const res = await fetch(`${API_BASE}/factory-franchise/data`);
+  if (!res.ok) throw new Error('Failed to load Factory & Franchise data');
+  return res.json();
+}
+
+export async function syncFactoryFranchiseData(forceRefresh = false): Promise<FactoryFranchiseData> {
+  const res = await fetch(`${API_BASE}/factory-franchise/sync?force_refresh=${forceRefresh}`, {
+    method: 'POST',
+  });
+  if (!res.ok) throw new Error('Failed to sync Factory & Franchise data');
+  return res.json();
+}
+
+export async function addFactorySale(payload: Omit<FactorySaleRecord, 'id' | 'source'>): Promise<{ record: FactorySaleRecord; data: FactoryFranchiseData }> {
+  const res = await fetch(`${API_BASE}/factory-franchise/factory-sale`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Failed to add factory sale');
+  return res.json();
+}
+
+export async function updateFactorySale(id: string, payload: Omit<FactorySaleRecord, 'id' | 'source'>): Promise<{ record: FactorySaleRecord; data: FactoryFranchiseData }> {
+  const res = await fetch(`${API_BASE}/factory-franchise/factory-sale/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Failed to update factory sale');
+  return res.json();
+}
+
+export async function deleteFactorySale(id: string): Promise<{ deleted: string; data: FactoryFranchiseData }> {
+  const res = await fetch(`${API_BASE}/factory-franchise/factory-sale/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) throw new Error('Failed to delete factory sale');
+  return res.json();
+}
+
+export async function addFranchiseSale(payload: Omit<FranchiseSaleRecord, 'id' | 'source'>): Promise<{ record: FranchiseSaleRecord; data: FactoryFranchiseData }> {
+  const res = await fetch(`${API_BASE}/factory-franchise/franchise-sale`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Failed to add franchise sale');
+  return res.json();
+}
+
+export async function updateFranchiseSale(id: string, payload: Omit<FranchiseSaleRecord, 'id' | 'source'>): Promise<{ record: FranchiseSaleRecord; data: FactoryFranchiseData }> {
+  const res = await fetch(`${API_BASE}/factory-franchise/franchise-sale/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Failed to update franchise sale');
+  return res.json();
+}
+
+export async function deleteFranchiseSale(id: string): Promise<{ deleted: string; data: FactoryFranchiseData }> {
+  const res = await fetch(`${API_BASE}/factory-franchise/franchise-sale/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) throw new Error('Failed to delete franchise sale');
+  return res.json();
+}
+
+export async function saveCustomRecipe(payload: {
+  id?: string;
+  name: string;
+  category: string;
+  size?: string;
+  cheese?: string;
+  sale_price: number;
+  ingredients: CustomRecipeIngredient[];
+}): Promise<{ recipe: CustomRecipe; data: FactoryFranchiseData }> {
+  const res = await fetch(`${API_BASE}/factory-franchise/recipe`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Failed to save recipe');
+  return res.json();
+}
+
+export async function deleteCustomRecipe(id: string): Promise<{ deleted: string; data: FactoryFranchiseData }> {
+  const res = await fetch(`${API_BASE}/factory-franchise/recipe/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) throw new Error('Failed to delete recipe');
+  return res.json();
+}

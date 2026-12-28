@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { UploadedDataProvider } from './context/UploadedDataContext';
 import { CategoryUploadPage } from './pages/CategoryUploadPage';
-import { CategoryReconciliationPage } from './pages/CategoryReconciliationPage';
+import { FactoryPage } from './pages/FactoryPage';
+import { FranchisePage } from './pages/FranchisePage';
 import { CombinedUploadPage } from './pages/CombinedUploadPage';
 import { MasterMergedPage } from './pages/MasterMergedPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -17,7 +18,7 @@ import { ImportHistoryPage } from './pages/ImportHistoryPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 export function App() {
-  const [currentPage, setCurrentPage] = useState<string>('category_upload');
+  const [currentPage, setCurrentPage] = useState<string>('dashboard');
   const [selectedOutletId, setSelectedOutletId] = useState<number | null>(null);
 
   const handleNavigate = (page: string, params?: any) => {
@@ -36,12 +37,14 @@ export function App() {
 
   const renderContent = () => {
     switch (currentPage) {
+      case 'factory_page':
+        return <FactoryPage />;
+      case 'franchise_page':
+        return <FranchisePage />;
       case 'category_upload':
         return <CategoryUploadPage />;
-      case 'category_reconciliation':
-        return <CategoryReconciliationPage />;
       case 'master_merged':
-        return <MasterMergedPage onSelectOutlet={handleSelectOutlet} />;
+        return <FranchisePage />;
       case 'combined_upload':
         return <CombinedUploadPage />;
       case 'dashboard':

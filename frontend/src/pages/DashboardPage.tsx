@@ -1,315 +1,690 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  TrendingUp, ShoppingBag, DollarSign, Store,
-  Layers, ArrowUpRight, ArrowDownRight, Clock,
-  FileText, CheckCircle2, ChevronRight
+  LayoutDashboard,
+  Factory,
+  Store,
+  Zap,
+  RefreshCw,
+  Package,
+  IndianRupee,
+  Utensils,
+  Percent,
+  ArrowRight,
+  Search,
+  Download,
 } from 'lucide-react';
-import { fetchDashboardSummary } from '../api';
-import { DashboardSummary } from '../types';
-import { KPIBox } from '../components/KPIBox';
-import { OutletSearchBar } from '../components/OutletSearchBar';
 import {
-  ResponsiveContainer, BarChart, Bar, XAxis, YAxis,
-  Tooltip, Legend, CartesianGrid
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  Legend,
+  CartesianGrid,
 } from 'recharts';
+import {
+  FactoryFranchiseData,
+  fetchFactoryFranchiseData,
+  syncFactoryFranchiseData,
+} from '../api';
+import { fuzzyMatch } from '../utils/fuzzySearch';
 
 interface DashboardPageProps {
-  onSelectOutlet: (outletId: number) => void;
+  onSelectOutlet?: (outletId: number) => void;
   onNavigate: (page: string) => void;
 }
 
-export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectOutlet, onNavigate }) => {
-  const [data, setData] = useState<DashboardSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+const fmtNum = (n: number | null | undefined) =>
+  n === null || n === undefined
+    ? '—'
+    : Number.isInteger(n)
+    ? n.toLocaleString()
+    : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+const fmtCurr = (n: number | null | undefined) =>
+  n === null || n === undefined
+    ? '₹0'
+    : `₹${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+
+export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
+  const [data, setData] = useState<FactoryFranchiseData | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [syncing, setSyncing] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
+
+  // Global Dashboard Filters
+  const [selectedFranchise, setSelectedFranchise] = useState<string>('__ALL__');
+  const [selectedOutlet, setSelectedOutlet] = useState<string>('__ALL__');
+  const [selectedPeriod, setSelectedPeriod] = useState<string>('__ALL__');
+  const [selectedCategory, setSelectedCategory] = useState<string>('__ALL__');
+  const [searchText, setSearchText] = useState<string>('');
 
   useEffect(() => {
-    loadData();
+    setLoading(true);
+    fetchFactoryFranchiseData()
+      .then((res) => setData(res))
+      .catch((e) => setError(e.message || 'Failed to load dashboard'))
+      .finally(() => setLoading(false));
   }, []);
 
-  const loadData = async () => {
+  const handleOneClickSync = async () => {
+    setSyncing(true);
+    setError('');
     try {
-      setLoading(true);
-      const summary = await fetchDashboardSummary();
-      setData(summary);
-    } catch (err) {
-      console.error('Failed to load dashboard:', err);
+      const res = await syncFactoryFranchiseData(false);
+      setData(res);
+    } catch (e: any) {
+      setError(e.message || 'Sync failed');
     } finally {
-      setLoading(false);
+      setSyncing(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="p-8 flex items-center justify-center min-h-[60vh]">
-        <div className="flex flex-col items-center space-y-3">
-          <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-sm font-medium text-slate-500">Loading franchise analytics...</p>
-        </div>
-      </div>
-    );
-  }
+  const availableOutlets = useMemo(() => {
+    if (!data) return [];
+    if (selectedFranchise === '__ALL__') return data.outlets;
+    return Array.from(
+      new Set(
+        [...data.factory_sales, ...data.franchise_sales]
+          .filter((r) => (r.franchise || 'Other / Direct') === selectedFranchise)
+          .map((r) => r.outlet)
+      )
+    ).sort();
+  }, [data, selectedFranchise]);
 
-  if (!data) {
-    return (
-      <div className="p-8 text-center text-slate-500">
-        <p>Could not load analytics. Make sure the backend server is running.</p>
-      </div>
-    );
-  }
+  const filteredFactory = useMemo(() => {
+    const rows = data?.factory_sales || [];
+    return rows.filter((r) => {
+      if (selectedFranchise !== '__ALL__' && (r.franchise || 'Other / Direct') !== selectedFranchise) return false;
+      if (selectedOutlet !== '__ALL__' && r.outlet !== selectedOutlet) return false;
+      if (selectedPeriod !== '__ALL__' && r.period !== selectedPeriod) return false;
+      if (selectedCategory !== '__ALL__' && r.category !== selectedCategory) return false;
+      if (searchText.trim()) {
+        const q = searchText.trim();
+        if (
+          !fuzzyMatch(q, r.outlet) &&
+          !fuzzyMatch(q, r.franchise || '') &&
+          !fuzzyMatch(q, r.raw_material) &&
+          !fuzzyMatch(q, r.category)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [data, selectedFranchise, selectedOutlet, selectedPeriod, selectedCategory, searchText]);
 
-  const formatCurrency = (val: number) => {
-    return `₹${val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  };
+  const filteredFranchise = useMemo(() => {
+    const rows = data?.franchise_sales || [];
+    return rows.filter((r) => {
+      if (selectedFranchise !== '__ALL__' && (r.franchise || 'Other / Direct') !== selectedFranchise) return false;
+      if (selectedOutlet !== '__ALL__' && r.outlet !== selectedOutlet) return false;
+      if (selectedPeriod !== '__ALL__' && r.period !== selectedPeriod) return false;
+      if (selectedCategory !== '__ALL__' && r.category !== selectedCategory) return false;
+      if (searchText.trim()) {
+        const q = searchText.trim();
+        if (
+          !fuzzyMatch(q, r.outlet) &&
+          !fuzzyMatch(q, r.food_item) &&
+          !fuzzyMatch(q, r.category)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [data, selectedOutlet, selectedPeriod, selectedCategory, searchText]);
+
+  // Combined KPIs (Factory + Franchise)
+  const kpis = useMemo(() => {
+    const factoryQty = filteredFactory.reduce((s, r) => s + (r.qty || 0), 0);
+    const factoryPacks = filteredFactory.reduce((s, r) => s + (r.packs || 0), 0);
+    const factoryAmt = filteredFactory.reduce((s, r) => s + (r.amount || 0), 0);
+    const franchiseQty = filteredFranchise.reduce((s, r) => s + (r.total_qty || 0), 0);
+    const franchiseAmt = filteredFranchise.reduce((s, r) => s + (r.sales_amount || 0), 0);
+    const rmPct = franchiseAmt > 0 ? (factoryAmt * 100) / franchiseAmt : 0;
+    const netMargin = franchiseAmt - factoryAmt;
+    const activeFranchises = new Set([
+      ...filteredFactory.map((r) => r.outlet),
+      ...filteredFranchise.map((r) => r.outlet),
+    ]).size;
+    const distinctMaterials = new Set(filteredFactory.map((r) => r.raw_material)).size;
+
+    return {
+      factoryQty,
+      factoryPacks,
+      factoryAmt,
+      franchiseQty,
+      franchiseAmt,
+      rmPct,
+      netMargin,
+      activeFranchises,
+      distinctMaterials,
+    };
+  }, [filteredFactory, filteredFranchise]);
+
+  // Raw Material Watchlist: Factory Side vs Franchise Side by Category / Material
+  const materialWatchlist = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        category: string;
+        factoryQty: number;
+        factoryPacks: number;
+        factoryAmt: number;
+        factoryOutlets: Set<string>;
+        franchiseQty: number;
+        franchiseAmt: number;
+        franchiseOutlets: Set<string>;
+      }
+    >();
+
+    for (const r of filteredFactory) {
+      const cat = r.category || 'General';
+      const cur = map.get(cat) || {
+        category: cat,
+        factoryQty: 0,
+        factoryPacks: 0,
+        factoryAmt: 0,
+        factoryOutlets: new Set<string>(),
+        franchiseQty: 0,
+        franchiseAmt: 0,
+        franchiseOutlets: new Set<string>(),
+      };
+      cur.factoryQty += r.qty || 0;
+      cur.factoryPacks += r.packs || 0;
+      cur.factoryAmt += r.amount || 0;
+      cur.factoryOutlets.add(r.outlet);
+      map.set(cat, cur);
+    }
+
+    for (const r of filteredFranchise) {
+      const cat = r.category || 'General';
+      const cur = map.get(cat) || {
+        category: cat,
+        factoryQty: 0,
+        factoryPacks: 0,
+        factoryAmt: 0,
+        factoryOutlets: new Set<string>(),
+        franchiseQty: 0,
+        franchiseAmt: 0,
+        franchiseOutlets: new Set<string>(),
+      };
+      cur.franchiseQty += r.total_qty || 0;
+      cur.franchiseAmt += r.sales_amount || 0;
+      cur.franchiseOutlets.add(r.outlet);
+      map.set(cat, cur);
+    }
+
+    return Array.from(map.values())
+      .map((row) => ({
+        ...row,
+        rmPct: row.franchiseAmt > 0 ? (row.factoryAmt * 100) / row.franchiseAmt : null,
+      }))
+      .sort((a, b) => b.franchiseAmt + b.factoryAmt - (a.franchiseAmt + a.factoryAmt));
+  }, [filteredFactory, filteredFranchise]);
+
+  // Top Raw Materials Sold by Factory (Chart)
+  const topFactoryMaterials = useMemo(() => {
+    const map = new Map<string, { name: string; amount: number; qty: number }>();
+    for (const r of filteredFactory) {
+      const cur = map.get(r.raw_material) || { name: r.raw_material, amount: 0, qty: 0 };
+      cur.amount += r.amount || 0;
+      cur.qty += r.qty || 0;
+      map.set(r.raw_material, cur);
+    }
+    return Array.from(map.values())
+      .sort((a, b) => b.amount - a.amount || b.qty - a.qty)
+      .slice(0, 8);
+  }, [filteredFactory]);
+
+  // Franchise-by-Franchise Master Comparison (Factory Purchase vs Franchise Sales)
+  const franchiseComparison = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        outlet: string;
+        factoryQty: number;
+        factoryAmt: number;
+        franchiseQty: number;
+        franchiseAmt: number;
+      }
+    >();
+    for (const r of filteredFactory) {
+      const cur = map.get(r.outlet) || {
+        outlet: r.outlet,
+        factoryQty: 0,
+        factoryAmt: 0,
+        franchiseQty: 0,
+        franchiseAmt: 0,
+      };
+      cur.factoryQty += r.qty || 0;
+      cur.factoryAmt += r.amount || 0;
+      map.set(r.outlet, cur);
+    }
+    for (const r of filteredFranchise) {
+      const cur = map.get(r.outlet) || {
+        outlet: r.outlet,
+        factoryQty: 0,
+        factoryAmt: 0,
+        franchiseQty: 0,
+        franchiseAmt: 0,
+      };
+      cur.franchiseQty += r.total_qty || 0;
+      cur.franchiseAmt += r.sales_amount || 0;
+      map.set(r.outlet, cur);
+    }
+    return Array.from(map.values())
+      .map((row) => ({
+        ...row,
+        margin: row.franchiseAmt - row.factoryAmt,
+        rmPct: row.franchiseAmt > 0 ? (row.factoryAmt * 100) / row.franchiseAmt : null,
+      }))
+      .sort((a, b) => b.franchiseAmt - a.franchiseAmt || b.factoryAmt - a.factoryAmt);
+  }, [filteredFactory, filteredFranchise]);
+
+  const topOutletChartData = useMemo(
+    () =>
+      franchiseComparison.slice(0, 10).map((o) => ({
+        outlet: o.outlet.length > 14 ? `${o.outlet.slice(0, 13)}…` : o.outlet,
+        'Factory RM Sold (₹)': Math.round(o.factoryAmt),
+        'Franchise Food Sales (₹)': Math.round(o.franchiseAmt),
+      })),
+    [franchiseComparison]
+  );
+
+  const hasData = Boolean(
+    data && (data.factory_sales.length > 0 || data.franchise_sales.length > 0)
+  );
 
   return (
-    <div className="p-8 space-y-8 max-w-7xl mx-auto">
-      {/* Search Hero Banner */}
-      <div className="bg-gradient-to-r from-blue-700 via-blue-800 to-indigo-900 rounded-2xl p-8 text-white shadow-xl relative overflow-hidden">
-        <div className="absolute right-0 top-0 bottom-0 opacity-10 pointer-events-none flex items-center pr-10">
-          <Store className="w-80 h-80" />
-        </div>
-
-        <div className="relative z-10 max-w-2xl">
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/30 text-blue-200 border border-blue-400/30 uppercase tracking-wider">
-            One-Click Outlet Intelligence
-          </span>
-          <h1 className="text-3xl font-extrabold tracking-tight mt-3 text-white">
-            Franchise Outlet Analytics
+    <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+      {/* Hero Control Bar */}
+      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-6 text-white shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 text-indigo-300 text-xs font-bold uppercase tracking-wider">
+            <LayoutDashboard className="w-4 h-4" />
+            <span>Master Control Center — Factory &amp; Franchise</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">
+            Factory &amp; Franchise Sales &amp; Purchase Dashboard
           </h1>
-          <p className="text-blue-200 text-sm mt-2 mb-6">
-            Type any outlet name (e.g. Bandra, Adajan, Nanpura) or alias. Instant sales vs purchase comparison with item-level variance.
+          <p className="text-slate-300 text-xs sm:text-sm mt-1">
+            Live visibility of raw materials sold by Factory to Franchises and food items made &amp; sold by Franchises.
+            {data?.last_synced_at && (
+              <span className="ml-2 text-emerald-400 font-semibold">
+                Synced: {data.last_synced_at}
+              </span>
+            )}
           </p>
-
-          <OutletSearchBar onSelectOutlet={onSelectOutlet} size="large" autoFocus />
-        </div>
-      </div>
-
-      {/* Primary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <KPIBox
-          title="Total Franchise Sales"
-          value={formatCurrency(data.total_sales_amount)}
-          subtitle={`${data.total_sales_qty.toLocaleString()} units sold across all outlets`}
-          icon={TrendingUp}
-          variant="emerald"
-        />
-        <KPIBox
-          title="Total Franchise Purchase"
-          value={formatCurrency(data.total_purchase_amount)}
-          subtitle={`${data.total_purchase_qty.toLocaleString()} units purchased`}
-          icon={ShoppingBag}
-          variant="purple"
-        />
-        <KPIBox
-          title="Operational Variance (S - P)"
-          value={formatCurrency(data.net_diff_amount)}
-          subtitle="Sales value minus purchase value"
-          icon={DollarSign}
-          variant={data.net_diff_amount >= 0 ? "blue" : "amber"}
-          badge={{
-            text: data.net_diff_amount >= 0 ? "+ Positive" : "- Negative",
-            isPositive: data.net_diff_amount >= 0,
-            isNegative: data.net_diff_amount < 0
-          }}
-        />
-        <KPIBox
-          title="Active Franchise Outlets"
-          value={data.total_outlets}
-          subtitle={`${data.total_batches} import batches processed`}
-          icon={Store}
-          variant="slate"
-        />
-      </div>
-
-      {/* Visual Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Top 10 Selling Items */}
-        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="font-bold text-slate-900 text-base">Top 10 Selling Items</h3>
-              <p className="text-xs text-slate-500">By total sales value (₹)</p>
-            </div>
-            <span className="text-xs font-semibold px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-              Franchise Wide
-            </span>
-          </div>
-
-          <div className="h-72 w-full">
-            {data.top_selling_items.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-slate-400 text-sm">
-                No sales records imported yet.
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.top_selling_items} layout="vertical" margin={{ top: 5, right: 30, left: 60, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
-                  <XAxis type="number" tickFormatter={(v) => `₹${v >= 1000 ? (v / 1000).toFixed(0) + 'k' : v}`} textAnchor="middle" />
-                  <YAxis type="category" dataKey="label" tick={{ fontSize: 11 }} width={80} />
-                  <Tooltip
-                    formatter={(val: any) => [`₹${Number(val).toLocaleString()}`, 'Sales Amount']}
-                    contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '12px' }}
-                  />
-                  <Bar dataKey="sales" fill="#10b981" radius={[0, 4, 4, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
         </div>
 
-        {/* Top 10 Purchased Items */}
-        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="font-bold text-slate-900 text-base">Top 10 Purchased Items</h3>
-              <p className="text-xs text-slate-500">By total purchase value (₹)</p>
-            </div>
-            <span className="text-xs font-semibold px-2.5 py-1 rounded bg-purple-50 text-purple-700 border border-purple-200">
-              Procurement
-            </span>
-          </div>
-
-          <div className="h-72 w-full">
-            {data.top_purchased_items.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-slate-400 text-sm">
-                No purchase records imported yet.
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.top_purchased_items} layout="vertical" margin={{ top: 5, right: 30, left: 60, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
-                  <XAxis type="number" tickFormatter={(v) => `₹${v >= 1000 ? (v / 1000).toFixed(0) + 'k' : v}`} textAnchor="middle" />
-                  <YAxis type="category" dataKey="label" tick={{ fontSize: 11 }} width={80} />
-                  <Tooltip
-                    formatter={(val: any) => [`₹${Number(val).toLocaleString()}`, 'Purchase Amount']}
-                    contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '12px' }}
-                  />
-                  <Bar dataKey="purchase" fill="#8b5cf6" radius={[0, 4, 4, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Top Performing Outlets Table */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-        <div className="flex items-center justify-between mb-5">
-          <div>
-            <h3 className="font-bold text-slate-900 text-base">Top Franchise Outlets by Sales</h3>
-            <p className="text-xs text-slate-500">Click any outlet to open its full sales and purchase analytics</p>
-          </div>
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
-            onClick={() => onNavigate('all_outlets')}
-            className="text-xs font-semibold text-blue-600 hover:text-blue-800 flex items-center space-x-1"
+            onClick={handleOneClickSync}
+            disabled={syncing}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-500 text-white font-semibold text-sm shadow-lg shadow-blue-500/30 hover:from-blue-600 hover:to-indigo-600 disabled:opacity-60 transition-all cursor-pointer"
           >
-            <span>View All Outlets</span>
-            <ChevronRight className="w-4 h-4" />
+            {syncing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
+            <span>{syncing ? 'Syncing...' : '1-Click Get Sales & Purchase'}</span>
           </button>
-        </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 uppercase tracking-wider">
-                <th className="py-3 px-4">Outlet Name</th>
-                <th className="py-3 px-4">Code / City</th>
-                <th className="py-3 px-4 text-right">Sales Amount</th>
-                <th className="py-3 px-4 text-right">Purchase Amount</th>
-                <th className="py-3 px-4 text-right">Variance (S - P)</th>
-                <th className="py-3 px-4 text-center">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {data.top_outlets.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-400">
-                    No outlet transactions available yet. Upload sales and purchase files to get started.
-                  </td>
-                </tr>
-              ) : (
-                data.top_outlets.map((o) => (
-                  <tr
-                    key={o.id}
-                    onClick={() => onSelectOutlet(o.id)}
-                    className="hover:bg-blue-50/50 cursor-pointer transition-colors"
-                  >
-                    <td className="py-3.5 px-4 font-bold text-slate-900 flex items-center space-x-2">
-                      <Store className="w-4 h-4 text-blue-600" />
-                      <span>{o.official_name}</span>
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-500">
-                      {o.code ? <span className="font-mono font-semibold text-slate-700 mr-2">{o.code}</span> : null}
-                      <span>{o.city || 'Gujarat'}</span>
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-bold text-emerald-600">
-                      ₹{o.sales_amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-bold text-purple-600">
-                      ₹{o.purchase_amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-bold">
-                      <span className={o.diff_amount >= 0 ? 'text-slate-900' : 'text-rose-600'}>
-                        ₹{o.diff_amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <span className="inline-flex items-center px-2.5 py-1 rounded text-[11px] font-semibold bg-blue-50 text-blue-600 hover:bg-blue-100">
-                        View Analytics →
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Recent Import Batches */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h3 className="font-bold text-slate-900 text-base">Recent Import Batches</h3>
-            <p className="text-xs text-slate-500">Tracking uploaded Sales and Purchase reports</p>
-          </div>
           <button
-            onClick={() => onNavigate('history')}
-            className="text-xs font-semibold text-blue-600 hover:text-blue-800"
+            onClick={() => onNavigate('factory_page')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm transition-all cursor-pointer"
           >
-            Full Import History
+            <Factory className="w-4 h-4 text-indigo-300" />
+            <span>Factory Page</span>
+            <ArrowRight className="w-3.5 h-3.5" />
           </button>
-        </div>
 
-        <div className="divide-y divide-slate-100">
-          {data.recent_batches.length === 0 ? (
-            <p className="py-4 text-center text-slate-400 text-xs">No batches imported yet.</p>
-          ) : (
-            data.recent_batches.map((b) => (
-              <div key={b.id} className="py-3 flex items-center justify-between text-xs">
-                <div className="flex items-center space-x-3">
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs ${
-                    b.report_type === 'sales' ? 'bg-emerald-100 text-emerald-800' : 'bg-purple-100 text-purple-800'
-                  }`}>
-                    {b.report_type === 'sales' ? 'S' : 'P'}
-                  </div>
-                  <div>
-                    <p className="font-semibold text-slate-800">{b.filename}</p>
-                    <p className="text-slate-400 text-[11px]">
-                      {b.parser_used} • {b.start_date ? `${b.start_date} to ${b.end_date}` : 'Standard Batch'}
-                    </p>
-                  </div>
-                </div>
+          <button
+            onClick={() => onNavigate('franchise_page')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm transition-all cursor-pointer"
+          >
+            <Store className="w-4 h-4 text-emerald-300" />
+            <span>Franchise Page</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
 
-                <div className="text-right">
-                  <p className="font-bold text-slate-900">₹{b.total_amount.toLocaleString()}</p>
-                  <p className="text-slate-400 text-[11px]">{b.total_records.toLocaleString()} records</p>
-                </div>
-              </div>
-            ))
+          {hasData && (
+            <a
+              href="/api/factory-franchise/export?scope=all"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition-all"
+            >
+              <Download className="w-4 h-4" />
+              <span>Export All</span>
+            </a>
           )}
         </div>
       </div>
+
+      {error && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl text-sm">
+          {error}
+        </div>
+      )}
+
+      {/* Empty State */}
+      {!loading && !hasData && (
+        <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+            <Zap className="w-7 h-7" />
+          </div>
+          <h2 className="text-lg font-bold text-slate-800">
+            Click once to load Factory &amp; Franchise Sales &amp; Purchase data
+          </h2>
+          <p className="text-sm text-slate-500 max-w-lg mx-auto">
+            The dashboard will immediately display Factory raw material dispatches, Franchise food sales, RM%, and margins across all outlets.
+          </p>
+          <button
+            onClick={handleOneClickSync}
+            disabled={syncing}
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700 shadow-md cursor-pointer"
+          >
+            <Zap className="w-4 h-4" />
+            <span>{syncing ? 'Loading...' : '1-Click Get Sales & Purchase'}</span>
+          </button>
+        </div>
+      )}
+
+      {hasData && data && (
+        <>
+          {/* Global Filters */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Filter Both Factory &amp; Franchise
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchText}
+                  onChange={(e) => setSearchText(e.target.value)}
+                  placeholder="Search outlet, material, food..."
+                  className="pl-9 pr-3 py-1.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <select
+                value={selectedFranchise}
+                onChange={(e) => {
+                  setSelectedFranchise(e.target.value);
+                  setSelectedOutlet('__ALL__');
+                }}
+                className="px-3 py-1.5 text-sm font-semibold border border-indigo-200 rounded-xl bg-indigo-50/60 text-indigo-900"
+              >
+                <option value="__ALL__">All Franchises ({(data.franchises || []).length})</option>
+                {(data.franchises || []).map((f) => (
+                  <option key={f} value={f}>{f}</option>
+                ))}
+              </select>
+
+              <select
+                value={selectedOutlet}
+                onChange={(e) => setSelectedOutlet(e.target.value)}
+                className="px-3 py-1.5 text-sm border border-slate-200 rounded-xl bg-white"
+              >
+                <option value="__ALL__">All Outlets ({availableOutlets.length})</option>
+                {availableOutlets.map((o) => (
+                  <option key={o} value={o}>{o}</option>
+                ))}
+              </select>
+
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                className="px-3 py-1.5 text-sm border border-slate-200 rounded-xl bg-white"
+              >
+                <option value="__ALL__">All Categories</option>
+                {data.categories.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+
+              <select
+                value={selectedPeriod}
+                onChange={(e) => setSelectedPeriod(e.target.value)}
+                className="px-3 py-1.5 text-sm border border-slate-200 rounded-xl bg-white max-w-[220px]"
+              >
+                <option value="__ALL__">All Periods</option>
+                {data.periods.map((p) => (
+                  <option key={p} value={p}>{p}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Two-Sided KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="bg-white border border-indigo-200 rounded-2xl p-4 shadow-xs">
+              <div className="flex items-center justify-between text-indigo-600 text-xs font-bold uppercase">
+                <span>Factory: RM Qty Sold</span>
+                <Package className="w-4 h-4" />
+              </div>
+              <div className="text-2xl font-bold text-slate-900 mt-1.5">{fmtNum(kpis.factoryQty)}</div>
+              <div className="text-xs text-slate-500 mt-0.5">
+                Packs: {fmtNum(kpis.factoryPacks)} • {kpis.distinctMaterials} materials
+              </div>
+            </div>
+
+            <div className="bg-white border border-indigo-200 rounded-2xl p-4 shadow-xs">
+              <div className="flex items-center justify-between text-indigo-600 text-xs font-bold uppercase">
+                <span>Factory: RM Value (₹)</span>
+                <Factory className="w-4 h-4" />
+              </div>
+              <div className="text-2xl font-bold text-indigo-700 mt-1.5">{fmtCurr(kpis.factoryAmt)}</div>
+              <div className="text-xs text-slate-500 mt-0.5">Sold by Factory to Franchises</div>
+            </div>
+
+            <div className="bg-white border border-emerald-200 rounded-2xl p-4 shadow-xs">
+              <div className="flex items-center justify-between text-emerald-600 text-xs font-bold uppercase">
+                <span>Franchise: Food Sold</span>
+                <Utensils className="w-4 h-4" />
+              </div>
+              <div className="text-2xl font-bold text-slate-900 mt-1.5">{fmtNum(kpis.franchiseQty)}</div>
+              <div className="text-xs text-slate-500 mt-0.5">
+                Across {kpis.activeFranchises} franchises
+              </div>
+            </div>
+
+            <div className="bg-white border border-emerald-200 rounded-2xl p-4 shadow-xs">
+              <div className="flex items-center justify-between text-emerald-600 text-xs font-bold uppercase">
+                <span>Franchise: Sales (₹)</span>
+                <IndianRupee className="w-4 h-4" />
+              </div>
+              <div className="text-2xl font-bold text-emerald-700 mt-1.5">{fmtCurr(kpis.franchiseAmt)}</div>
+              <div className="text-xs text-slate-500 mt-0.5">Total food sales revenue</div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+              <div className="flex items-center justify-between text-blue-600 text-xs font-bold uppercase">
+                <span>RM % &amp; Net Margin</span>
+                <Percent className="w-4 h-4" />
+              </div>
+              <div className="text-2xl font-bold text-slate-900 mt-1.5">{kpis.rmPct.toFixed(1)}%</div>
+              <div className={`text-xs font-semibold mt-0.5 ${kpis.netMargin >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                Margin: {fmtCurr(kpis.netMargin)}
+              </div>
+            </div>
+          </div>
+
+          {/* Charts: Factory Side & Factory vs Franchise Comparison */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="font-bold text-slate-900 text-base">Top Raw Materials Sold by Factory</h3>
+                  <p className="text-xs text-slate-500">Factory dispatch value (₹) by raw material</p>
+                </div>
+                <button
+                  onClick={() => onNavigate('factory_page')}
+                  className="text-xs font-semibold text-indigo-600 hover:underline cursor-pointer"
+                >
+                  Edit in Factory →
+                </button>
+              </div>
+              <div className="h-72 w-full">
+                {topFactoryMaterials.length === 0 ? (
+                  <div className="h-full flex items-center justify-center text-slate-400 text-sm">
+                    No Factory raw material records for this filter.
+                  </div>
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={topFactoryMaterials} layout="vertical" margin={{ top: 5, right: 20, left: 40, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
+                      <XAxis type="number" tickFormatter={(v) => `₹${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
+                      <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={120} />
+                      <Tooltip formatter={(v: any) => [fmtCurr(Number(v)), 'Factory Sale']} />
+                      <Bar dataKey="amount" fill="#4f46e5" radius={[0, 4, 4, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="font-bold text-slate-900 text-base">Factory RM Sold vs Franchise Food Sales</h3>
+                  <p className="text-xs text-slate-500">Top 10 Franchises side-by-side (₹)</p>
+                </div>
+                <button
+                  onClick={() => onNavigate('franchise_page')}
+                  className="text-xs font-semibold text-emerald-600 hover:underline cursor-pointer"
+                >
+                  Edit in Franchise →
+                </button>
+              </div>
+              <div className="h-72 w-full">
+                {topOutletChartData.length === 0 ? (
+                  <div className="h-full flex items-center justify-center text-slate-400 text-sm">
+                    No outlet comparison data for this filter.
+                  </div>
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={topOutletChartData} margin={{ top: 5, right: 20, left: 10, bottom: 25 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                      <XAxis dataKey="outlet" tick={{ fontSize: 10 }} angle={-20} textAnchor="end" height={50} />
+                      <YAxis tickFormatter={(v) => `₹${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
+                      <Tooltip formatter={(v: any) => fmtCurr(Number(v))} />
+                      <Legend />
+                      <Bar dataKey="Factory RM Sold (₹)" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="Franchise Food Sales (₹)" fill="#10b981" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Raw Material Watchlist: Factory Side vs Franchise Side */}
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-slate-900 text-base">
+                  Raw Material &amp; Category Watchlist (Factory Side ↔ Franchise Side)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Compare what Factory supplied vs what Franchises made &amp; sold per category
+                </p>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3">Category / Material Group</th>
+                    <th className="px-4 py-3 text-right">Factory Qty Sold</th>
+                    <th className="px-4 py-3 text-right">Factory Packs</th>
+                    <th className="px-4 py-3 text-right">Factory Amount (₹)</th>
+                    <th className="px-4 py-3 text-right">Franchise Food Sold Qty</th>
+                    <th className="px-4 py-3 text-right">Franchise Sales (₹)</th>
+                    <th className="px-4 py-3 text-right">RM %</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {materialWatchlist.map((row) => (
+                    <tr key={row.category} className="hover:bg-slate-50">
+                      <td className="px-4 py-3 font-semibold text-slate-900">{row.category}</td>
+                      <td className="px-4 py-3 text-right font-mono">{fmtNum(row.factoryQty)}</td>
+                      <td className="px-4 py-3 text-right font-mono text-slate-500">{fmtNum(row.factoryPacks)}</td>
+                      <td className="px-4 py-3 text-right font-semibold text-indigo-700">{fmtCurr(row.factoryAmt)}</td>
+                      <td className="px-4 py-3 text-right font-mono">{fmtNum(row.franchiseQty)}</td>
+                      <td className="px-4 py-3 text-right font-semibold text-emerald-700">{fmtCurr(row.franchiseAmt)}</td>
+                      <td className="px-4 py-3 text-right font-semibold">
+                        {row.rmPct !== null ? `${row.rmPct.toFixed(1)}%` : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Franchise-by-Franchise Master Table */}
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-slate-900 text-base">
+                  All Franchises — Factory Purchase vs Franchise Sales
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Click any Franchise row to filter the Dashboard to that outlet
+                </p>
+              </div>
+              {selectedOutlet !== '__ALL__' && (
+                <button
+                  onClick={() => setSelectedOutlet('__ALL__')}
+                  className="text-xs font-semibold text-indigo-600 hover:underline cursor-pointer"
+                >
+                  Show All Franchises
+                </button>
+              )}
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3">Franchise (Outlet)</th>
+                    <th className="px-4 py-3 text-right">Factory RM Qty</th>
+                    <th className="px-4 py-3 text-right">Factory RM Value (₹)</th>
+                    <th className="px-4 py-3 text-right">Franchise Food Qty</th>
+                    <th className="px-4 py-3 text-right">Franchise Sales (₹)</th>
+                    <th className="px-4 py-3 text-right">Gross Margin (₹)</th>
+                    <th className="px-4 py-3 text-right">RM %</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {franchiseComparison.map((row) => (
+                    <tr
+                      key={row.outlet}
+                      onClick={() => setSelectedOutlet(row.outlet === selectedOutlet ? '__ALL__' : row.outlet)}
+                      className={`cursor-pointer transition-colors ${
+                        row.outlet === selectedOutlet ? 'bg-indigo-50/70' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <td className="px-4 py-3 font-semibold text-slate-900">{row.outlet}</td>
+                      <td className="px-4 py-3 text-right font-mono">{fmtNum(row.factoryQty)}</td>
+                      <td className="px-4 py-3 text-right font-semibold text-indigo-700">{fmtCurr(row.factoryAmt)}</td>
+                      <td className="px-4 py-3 text-right font-mono">{fmtNum(row.franchiseQty)}</td>
+                      <td className="px-4 py-3 text-right font-semibold text-emerald-700">{fmtCurr(row.franchiseAmt)}</td>
+                      <td className={`px-4 py-3 text-right font-semibold ${row.margin >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                        {fmtCurr(row.margin)}
+                      </td>
+                      <td className="px-4 py-3 text-right font-semibold">
+                        {row.rmPct !== null ? `${row.rmPct.toFixed(1)}%` : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 };
