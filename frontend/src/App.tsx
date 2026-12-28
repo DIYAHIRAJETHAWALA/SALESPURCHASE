@@ -7,7 +7,6 @@ import { FranchisePage } from './pages/FranchisePage';
 import { CombinedUploadPage } from './pages/CombinedUploadPage';
 import { MasterMergedPage } from './pages/MasterMergedPage';
 import { DashboardPage } from './pages/DashboardPage';
-import { OutletSearchPage } from './pages/OutletSearchPage';
 import { AllOutletsPage } from './pages/AllOutletsPage';
 import { OutletDetailPage } from './pages/OutletDetailPage';
 import { UploadPage } from './pages/UploadPage';
@@ -49,8 +48,6 @@ export function App() {
         return <CombinedUploadPage />;
       case 'dashboard':
         return <DashboardPage onSelectOutlet={handleSelectOutlet} onNavigate={handleNavigate} />;
-      case 'outlet_search':
-        return <OutletSearchPage onSelectOutlet={handleSelectOutlet} />;
       case 'all_outlets':
         return <AllOutletsPage onSelectOutlet={handleSelectOutlet} />;
       case 'outlet_detail':
