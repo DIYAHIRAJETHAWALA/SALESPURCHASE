@@ -17,8 +17,7 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => {
   const navItems = [
-    { id: 'dashboard', label: 'Dashboard (All-in-One)', icon: LayoutDashboard, highlight: true },
-    { id: 'factory_page', label: 'Factory (RM Sales)', icon: Factory },
+    { id: 'factory_page', label: 'Factory (RM Sales)', icon: Factory, highlight: true },
     { id: 'franchise_page', label: 'Franchise (Food & Recipes)', icon: Store },
     { id: 'category_upload', label: 'SP Difference', icon: FileSpreadsheet },
   ];

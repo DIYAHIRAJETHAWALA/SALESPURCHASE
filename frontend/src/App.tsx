@@ -6,7 +6,6 @@ import { FactoryPage } from './pages/FactoryPage';
 import { FranchisePage } from './pages/FranchisePage';
 import { CombinedUploadPage } from './pages/CombinedUploadPage';
 import { MasterMergedPage } from './pages/MasterMergedPage';
-import { DashboardPage } from './pages/DashboardPage';
 import { AllOutletsPage } from './pages/AllOutletsPage';
 import { OutletDetailPage } from './pages/OutletDetailPage';
 import { UploadPage } from './pages/UploadPage';
@@ -17,7 +16,7 @@ import { ImportHistoryPage } from './pages/ImportHistoryPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 export function App() {
-  const [currentPage, setCurrentPage] = useState<string>('dashboard');
+  const [currentPage, setCurrentPage] = useState<string>('factory_page');
   const [selectedOutletId, setSelectedOutletId] = useState<number | null>(null);
 
   const handleNavigate = (page: string, params?: any) => {
@@ -46,8 +45,6 @@ export function App() {
         return <FranchisePage />;
       case 'combined_upload':
         return <CombinedUploadPage />;
-      case 'dashboard':
-        return <DashboardPage onSelectOutlet={handleSelectOutlet} onNavigate={handleNavigate} />;
       case 'all_outlets':
         return <AllOutletsPage onSelectOutlet={handleSelectOutlet} />;
       case 'outlet_detail':

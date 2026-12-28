@@ -29,6 +29,7 @@ import {
   syncFactoryFranchiseData,
 } from '../api';
 import { fuzzyMatch } from '../utils/fuzzySearch';
+import { DEFAULT_RECIPE_BOM, findMatchingRecipe } from '../utils/recipeBom';
 
 interface DashboardPageProps {
   onSelectOutlet?: (outletId: number) => void;
@@ -93,13 +94,39 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     ).sort();
   }, [data, selectedFranchise]);
 
+  const allRawMaterialOptions = useMemo(() => {
+    const set = new Map<string, string>();
+    for (const r of data?.factory_sales || []) {
+      const m = (r.raw_material || '').trim();
+      if (m && !set.has(m.toLowerCase())) set.set(m.toLowerCase(), m);
+    }
+    for (const rec of DEFAULT_RECIPE_BOM) {
+      for (const ing of rec.ingredients) {
+        const m = (ing.name || '').trim();
+        if (m && !set.has(m.toLowerCase())) set.set(m.toLowerCase(), m);
+      }
+    }
+    for (const cr of data?.custom_recipes || []) {
+      for (const ing of cr.ingredients) {
+        const m = (ing.name || '').trim();
+        if (m && !set.has(m.toLowerCase())) set.set(m.toLowerCase(), m);
+      }
+    }
+    return Array.from(set.values()).sort((a, b) => a.localeCompare(b));
+  }, [data?.factory_sales, data?.custom_recipes]);
+
   const filteredFactory = useMemo(() => {
     const rows = data?.factory_sales || [];
     return rows.filter((r) => {
       if (selectedFranchise !== '__ALL__' && (r.franchise || 'Other / Direct') !== selectedFranchise) return false;
       if (selectedOutlet !== '__ALL__' && r.outlet !== selectedOutlet) return false;
       if (selectedPeriod !== '__ALL__' && r.period !== selectedPeriod) return false;
-      if (selectedCategory !== '__ALL__' && r.category !== selectedCategory) return false;
+      if (selectedCategory !== '__ALL__') {
+        const sel = selectedCategory.toLowerCase();
+        if (r.raw_material.toLowerCase() !== sel && r.category.toLowerCase() !== sel && !r.raw_material.toLowerCase().includes(sel)) {
+          return false;
+        }
+      }
       if (searchText.trim()) {
         const q = searchText.trim();
         if (
@@ -121,7 +148,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       if (selectedFranchise !== '__ALL__' && (r.franchise || 'Other / Direct') !== selectedFranchise) return false;
       if (selectedOutlet !== '__ALL__' && r.outlet !== selectedOutlet) return false;
       if (selectedPeriod !== '__ALL__' && r.period !== selectedPeriod) return false;
-      if (selectedCategory !== '__ALL__' && r.category !== selectedCategory) return false;
+      if (selectedCategory !== '__ALL__') {
+        const sel = selectedCategory.toLowerCase();
+        const rec = findMatchingRecipe(r.food_item, DEFAULT_RECIPE_BOM);
+        const usesMaterial = rec ? rec.ingredients.some((i) => i.name.toLowerCase().includes(sel)) : false;
+        if (!usesMaterial && r.category.toLowerCase() !== sel && !r.food_item.toLowerCase().includes(sel)) {
+          return false;
+        }
+      }
       if (searchText.trim()) {
         const q = searchText.trim();
         if (
@@ -436,11 +470,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="px-3 py-1.5 text-sm border border-slate-200 rounded-xl bg-white"
+                className="px-3 py-1.5 text-sm border border-slate-200 rounded-xl bg-white max-w-[210px]"
               >
-                <option value="__ALL__">All Categories</option>
-                {data.categories.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                <option value="__ALL__">All Raw Materials ({allRawMaterialOptions.length})</option>
+                {allRawMaterialOptions.map((m) => (
+                  <option key={m} value={m}>{m}</option>
                 ))}
               </select>
 

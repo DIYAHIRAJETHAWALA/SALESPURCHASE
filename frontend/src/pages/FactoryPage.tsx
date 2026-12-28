@@ -165,7 +165,12 @@ export const FactoryPage: React.FC = () => {
       if (selectedFranchise !== '__ALL__' && (r.franchise || 'Other / Direct') !== selectedFranchise) return false;
       if (selectedOutlet !== '__ALL__' && r.outlet !== selectedOutlet) return false;
       if (selectedPeriod !== '__ALL__' && r.period !== selectedPeriod) return false;
-      if (selectedCategory !== '__ALL__' && r.category !== selectedCategory) return false;
+      if (selectedCategory !== '__ALL__') {
+        const sel = selectedCategory.toLowerCase();
+        if (r.raw_material.toLowerCase() !== sel && r.category.toLowerCase() !== sel && !r.raw_material.toLowerCase().includes(sel)) {
+          return false;
+        }
+      }
       if (searchText.trim()) {
         const q = searchText.trim();
         if (
@@ -256,40 +261,6 @@ export const FactoryPage: React.FC = () => {
     return Array.from(map.values()).sort((a, b) => b.totalAmount - a.totalAmount || b.totalQty - a.totalQty);
   }, [filteredRecords]);
 
-  // Group by Raw Material
-  const byMaterial = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        raw_material: string;
-        category: string;
-        unit: string;
-        totalQty: number;
-        totalPacks: number;
-        totalAmount: number;
-        outlets: Set<string>;
-      }
-    >();
-    for (const r of filteredRecords) {
-      const key = `${r.raw_material}__${r.category}`;
-      const cur = map.get(key) || {
-        raw_material: r.raw_material,
-        category: r.category,
-        unit: r.unit,
-        totalQty: 0,
-        totalPacks: 0,
-        totalAmount: 0,
-        outlets: new Set<string>(),
-      };
-      cur.totalQty += r.qty || 0;
-      cur.totalPacks += r.packs || 0;
-      cur.totalAmount += r.amount || 0;
-      cur.outlets.add(r.outlet);
-      map.set(key, cur);
-    }
-    return Array.from(map.values()).sort((a, b) => b.totalAmount - a.totalAmount || b.totalQty - a.totalQty);
-  }, [filteredRecords]);
-
   // Food Items & Recipes (merged for Factory page)
   const allRecipes = useMemo<(RecipeBomItem & { id?: string; is_custom?: boolean; customIngredients?: CustomRecipeIngredient[] })[]>(() => {
     const customList = (data?.custom_recipes || []).map((cr: CustomRecipe) => ({
@@ -312,6 +283,81 @@ export const FactoryPage: React.FC = () => {
     const customNames = new Set(customList.map((c) => c.name.toLowerCase()));
     return [...customList, ...baseBom.filter((b) => !customNames.has(b.name.toLowerCase()))];
   }, [data?.custom_recipes, dbRecipeBom]);
+
+  const allRawMaterialOptions = useMemo(() => {
+    const set = new Map<string, string>();
+    for (const r of data?.factory_sales || []) {
+      const m = (r.raw_material || '').trim();
+      if (m && !set.has(m.toLowerCase())) set.set(m.toLowerCase(), m);
+    }
+    for (const rec of allRecipes) {
+      const ings = rec.customIngredients || rec.ingredients;
+      for (const ing of ings) {
+        const m = (ing.name || '').trim();
+        if (m && !set.has(m.toLowerCase())) set.set(m.toLowerCase(), m);
+      }
+    }
+    return Array.from(set.values()).sort((a, b) => a.localeCompare(b));
+  }, [data?.factory_sales, allRecipes]);
+
+  // Group by Raw Material (Factory sales + EVERY raw material from all recipes)
+  const byMaterial = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        raw_material: string;
+        category: string;
+        unit: string;
+        totalQty: number;
+        totalPacks: number;
+        totalAmount: number;
+        outlets: Set<string>;
+        usedInItems: Set<string>;
+      }
+    >();
+    for (const r of filteredRecords) {
+      const key = r.raw_material.trim().toLowerCase();
+      const cur = map.get(key) || {
+        raw_material: r.raw_material.trim(),
+        category: r.category,
+        unit: r.unit,
+        totalQty: 0,
+        totalPacks: 0,
+        totalAmount: 0,
+        outlets: new Set<string>(),
+        usedInItems: new Set<string>(),
+      };
+      cur.totalQty += r.qty || 0;
+      cur.totalPacks += r.packs || 0;
+      cur.totalAmount += r.amount || 0;
+      cur.outlets.add(r.outlet);
+      map.set(key, cur);
+    }
+    // Include every raw material name from all food recipes
+    for (const rec of allRecipes) {
+      const ingList = rec.customIngredients || rec.ingredients;
+      for (const ing of ingList) {
+        const name = ing.name.trim();
+        if (!name) continue;
+        const key = name.toLowerCase();
+        if (selectedCategory !== '__ALL__' && key !== selectedCategory.toLowerCase() && !key.includes(selectedCategory.toLowerCase())) continue;
+        if (searchText.trim() && !fuzzyMatch(searchText.trim(), name, rec.category)) continue;
+        const cur = map.get(key) || {
+          raw_material: name,
+          category: rec.category,
+          unit: (ing as any).unit || 'Units',
+          totalQty: 0,
+          totalPacks: 0,
+          totalAmount: 0,
+          outlets: new Set<string>(),
+          usedInItems: new Set<string>(),
+        };
+        cur.usedInItems.add(rec.name);
+        map.set(key, cur);
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.totalAmount - a.totalAmount || b.totalQty - a.totalQty || a.raw_material.localeCompare(b.raw_material));
+  }, [filteredRecords, allRecipes, searchText, selectedCategory]);
 
   const recipeCategories = useMemo(() => ['All', ...Array.from(new Set(allRecipes.map((r) => r.category)))], [allRecipes]);
 
@@ -684,11 +730,11 @@ export const FactoryPage: React.FC = () => {
                     setSelectedCategory(e.target.value);
                     setPage(1);
                   }}
-                  className="px-3 py-1.5 text-sm border border-slate-200 rounded-xl bg-white"
+                  className="px-3 py-1.5 text-sm border border-slate-200 rounded-xl bg-white max-w-[210px]"
                 >
-                  <option value="__ALL__">All Categories</option>
-                  {data.categories.map((c) => (
-                    <option key={c} value={c}>{c}</option>
+                  <option value="__ALL__">All Raw Materials ({allRawMaterialOptions.length})</option>
+                  {allRawMaterialOptions.map((m) => (
+                    <option key={m} value={m}>{m}</option>
                   ))}
                 </select>
 
@@ -1026,11 +1072,13 @@ export const FactoryPage: React.FC = () => {
                     <tr>
                       <th className="px-4 py-3">Raw Material</th>
                       <th className="px-4 py-3">Category</th>
+                      <th className="px-4 py-3">Used In Food Items</th>
                       <th className="px-4 py-3">Unit</th>
                       <th className="px-4 py-3 text-right">Total Qty Sold</th>
                       <th className="px-4 py-3 text-right">Total Packs</th>
                       <th className="px-4 py-3 text-right">Total Amount (₹)</th>
-                      <th className="px-4 py-3 text-right">Franchises Supplied</th>
+                      <th className="px-4 py-3 text-right">Outlets Supplied</th>
+                      <th className="px-4 py-3 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1038,11 +1086,28 @@ export const FactoryPage: React.FC = () => {
                       <tr key={`${row.raw_material}_${row.category}`} className="hover:bg-slate-50">
                         <td className="px-4 py-3 font-semibold text-slate-900">{row.raw_material}</td>
                         <td className="px-4 py-3 text-slate-600">{row.category}</td>
+                        <td className="px-4 py-3 text-xs text-slate-500 max-w-[220px]">
+                          {row.usedInItems.size > 0
+                            ? `${Array.from(row.usedInItems).slice(0, 2).join(', ')}${row.usedInItems.size > 2 ? ` +${row.usedInItems.size - 2}` : ''}`
+                            : 'Factory Dispatch'}
+                        </td>
                         <td className="px-4 py-3 text-slate-500">{row.unit}</td>
                         <td className="px-4 py-3 text-right font-mono">{fmtNum(row.totalQty)}</td>
                         <td className="px-4 py-3 text-right font-mono">{fmtNum(row.totalPacks)}</td>
                         <td className="px-4 py-3 text-right font-semibold text-emerald-700">{fmtCurr(row.totalAmount)}</td>
                         <td className="px-4 py-3 text-right">{row.outlets.size}</td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            onClick={() => {
+                              setAddForm({ ...emptyForm(), raw_material: row.raw_material, category: row.category, unit: row.unit });
+                              setActiveTab('entries');
+                              setShowAddForm(true);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold cursor-pointer"
+                          >
+                            + Add Sale
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
