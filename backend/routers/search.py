@@ -167,5 +167,6 @@ def search_items(
                 "category": it.category,
                 "match_score": round(best_score, 1),
             })
-this 
+
+    results.sort(key=lambda x: x["match_score"], reverse=True)
     return results[:limit]
