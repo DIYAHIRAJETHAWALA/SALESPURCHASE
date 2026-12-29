@@ -28,6 +28,7 @@ import {
   deleteFranchiseSale,
   saveCustomRecipe,
   deleteCustomRecipe,
+  addFranchiseOutlet,
 } from '../api';
 import { fuzzyMatch } from '../utils/fuzzySearch';
 import { getFoodCategory } from '../utils/coreFoodFilter';
@@ -158,6 +159,11 @@ export const FranchisePage: React.FC = () => {
   const [showAddRecipeForm, setShowAddRecipeForm] = useState<boolean>(false);
   const [recipeForm, setRecipeForm] = useState(emptyRecipeForm());
 
+  // Add New Outlet state
+  const [showAddOutletForm, setShowAddOutletForm] = useState<boolean>(false);
+  const [newOutletFranchise, setNewOutletFranchise] = useState<string>('PARAM (MF-003)');
+  const [newOutletName, setNewOutletName] = useState<string>('');
+
   // Recipe Modal
   const [modalRecipe, setModalRecipe] = useState<{
     recipe: RecipeBomItem | null;
@@ -225,13 +231,17 @@ export const FranchisePage: React.FC = () => {
 
   const availableOutlets = useMemo(() => {
     if (!data) return [];
+    const customList = data.custom_outlets || [];
     if (selectedFranchise === '__ALL__') return data.outlets;
     return Array.from(
-      new Set(
-        [...data.factory_sales, ...data.franchise_sales]
+      new Set([
+        ...[...data.factory_sales, ...data.franchise_sales]
           .filter((r) => (r.franchise || 'Other / Direct') === selectedFranchise)
-          .map((r) => r.outlet)
-      )
+          .map((r) => r.outlet),
+        ...customList
+          .filter((co) => co.franchise === selectedFranchise)
+          .map((co) => co.outlet),
+      ])
     ).sort();
   }, [data, selectedFranchise]);
 
@@ -361,6 +371,12 @@ export const FranchisePage: React.FC = () => {
       return map.get(outlet)!;
     };
 
+    for (const co of data?.custom_outlets || []) {
+      if (selectedFranchise !== '__ALL__' && co.franchise !== selectedFranchise) continue;
+      if (selectedOutlet !== '__ALL__' && co.outlet !== selectedOutlet) continue;
+      ensure(co.outlet, co.franchise);
+    }
+
     for (const r of filteredFactory) {
       const cur = ensure(r.outlet, r.franchise);
       cur.purchaseAmt += r.amount || 0;
@@ -447,6 +463,12 @@ export const FranchisePage: React.FC = () => {
       string,
       { outlet: string; category: string; purchaseQty: number; purchaseAmt: number; salesQty: number; salesAmt: number }
     >();
+    for (const co of data?.custom_outlets || []) {
+      if (selectedFranchise !== '__ALL__' && co.franchise !== selectedFranchise) continue;
+      if (selectedOutlet !== '__ALL__' && co.outlet !== selectedOutlet) continue;
+      ensure(co.outlet, co.franchise);
+    }
+
     for (const r of filteredFactory) {
       const key = `${r.outlet}__${r.category}`;
       const cur = map.get(key) || { outlet: r.outlet, category: r.category, purchaseQty: 0, purchaseAmt: 0, salesQty: 0, salesAmt: 0 };
@@ -512,6 +534,29 @@ export const FranchisePage: React.FC = () => {
       setShowAddRecipeForm(false);
     } catch (e: any) {
       setError(e.message || 'Failed to save recipe');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddOutletSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newOutletName.trim()) {
+      setError('Please enter the new Outlet name.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      const res = await addFranchiseOutlet({
+        franchise: newOutletFranchise,
+        outlet: newOutletName.trim(),
+      });
+      setData(res.data);
+      setNewOutletName('');
+      setShowAddOutletForm(false);
+    } catch (e: any) {
+      setError(e.message || 'Failed to add outlet');
     } finally {
       setSaving(false);
     }
@@ -594,6 +639,14 @@ export const FranchisePage: React.FC = () => {
           >
             {syncing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
             <span>{syncing ? 'Loading Data...' : '1-Click Get Sales & Purchase'}</span>
+          </button>
+
+          <button
+            onClick={() => setShowAddOutletForm((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition-all cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add New Outlet</span>
           </button>
 
           <button
@@ -805,6 +858,53 @@ export const FranchisePage: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* Add New Outlet Form */}
+          {showAddOutletForm && (
+            <form onSubmit={handleAddOutletSubmit} className="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-emerald-900 flex items-center gap-2">
+                  <Store className="w-4 h-4" />
+                  <span>Add Newly Opened Franchise Outlet</span>
+                </h3>
+                <button type="button" onClick={() => setShowAddOutletForm(false)} className="text-slate-500 hover:text-slate-700">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input
+                  type="text"
+                  required
+                  list="mf-franchise-options"
+                  placeholder="Master Franchise (e.g. PARAM (MF-003))"
+                  value={newOutletFranchise}
+                  onChange={(e) => setNewOutletFranchise(e.target.value)}
+                  className="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+                />
+                <datalist id="mf-franchise-options">
+                  <option value="PARAM (MF-003)" />
+                  <option value="SHIV SHAKTI ENTERPRISE (MF-002)" />
+                  <option value="BHARUCH (MF-001)" />
+                  <option value="Ahmedabad (MF-005)" />
+                </datalist>
+                <input
+                  type="text"
+                  required
+                  placeholder="New Outlet Name (e.g. Vesu OUT-075) *"
+                  value={newOutletName}
+                  onChange={(e) => setNewOutletName(e.target.value)}
+                  className="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+                />
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
+                >
+                  {saving ? 'Saving...' : 'Save New Outlet'}
+                </button>
+              </div>
+            </form>
+          )}
 
           {/* Add Recipe Form */}
           {showAddRecipeForm && (

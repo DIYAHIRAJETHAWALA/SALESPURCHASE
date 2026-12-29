@@ -284,6 +284,7 @@ export interface FactoryFranchiseData {
   factory_sales: FactorySaleRecord[];
   franchise_sales: FranchiseSaleRecord[];
   custom_recipes?: CustomRecipe[];
+  custom_outlets?: Array<{ franchise: string; outlet: string }>;
   franchises?: string[];
   outlets: string[];
   periods: string[];
@@ -385,5 +386,15 @@ export async function deleteCustomRecipe(id: string): Promise<{ deleted: string;
     method: 'DELETE',
   });
   if (!res.ok) throw new Error('Failed to delete recipe');
+  return res.json();
+}
+
+export async function addFranchiseOutlet(payload: { franchise: string; outlet: string }): Promise<{ outlet: { franchise: string; outlet: string }; data: FactoryFranchiseData }> {
+  const res = await fetch(`${API_BASE}/factory-franchise/outlet`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Failed to add new outlet');
   return res.json();
 }

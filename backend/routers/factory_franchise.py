@@ -173,11 +173,16 @@ def _meta_lists(data: Dict[str, Any]) -> Dict[str, Any]:
             r["franchise"] = resolve_franchise_for_outlet(r.get("outlet", ""))
 
     mf_order = [mf for mf, _ in FRANCHISE_OUTLET_PATTERNS]
-    found_mfs = {r.get("franchise", "").strip() for r in factory_sales + franchise_sales if r.get("franchise", "").strip()}
+    custom_outlets = data.get("custom_outlets", [])
+    found_mfs = (
+        {r.get("franchise", "").strip() for r in factory_sales + franchise_sales if r.get("franchise", "").strip()}
+        | {co.get("franchise", "").strip() for co in custom_outlets if co.get("franchise", "").strip()}
+    )
     franchises = [mf for mf in mf_order if mf in found_mfs] + sorted(found_mfs - set(mf_order))
 
     outlets = sorted(
         {r.get("outlet", "").strip() for r in factory_sales + franchise_sales if r.get("outlet", "").strip()}
+        | {co.get("outlet", "").strip() for co in custom_outlets if co.get("outlet", "").strip()}
     )
     periods = sorted(
         {r.get("period", "").strip() for r in factory_sales + franchise_sales if r.get("period", "").strip()}
@@ -197,6 +202,7 @@ def _meta_lists(data: Dict[str, Any]) -> Dict[str, Any]:
         "factory_sales": factory_sales,
         "franchise_sales": franchise_sales,
         "custom_recipes": data.get("custom_recipes", []),
+        "custom_outlets": custom_outlets,
         "franchises": franchises,
         "outlets": outlets,
         "periods": periods,
@@ -376,6 +382,8 @@ def get_factory_franchise_data(db: Session = Depends(get_db)):
             "factory_sales": [],
             "franchise_sales": [],
             "custom_recipes": [],
+            "custom_outlets": [],
+            "franchises": [],
             "outlets": [],
             "periods": [],
             "categories": [],
@@ -383,6 +391,41 @@ def get_factory_franchise_data(db: Session = Depends(get_db)):
             "food_items": [],
         }
     return _meta_lists(data)
+
+
+class FranchiseOutletIn(BaseModel):
+    franchise: str
+    outlet: str
+
+
+@router.post("/outlet")
+def add_franchise_outlet(payload: FranchiseOutletIn, db: Session = Depends(get_db)):
+    """Register a newly opened Franchise outlet directly from the website."""
+    outlet_name = payload.outlet.strip()
+    franchise_name = payload.franchise.strip() or "Other / Direct"
+    if not outlet_name:
+        raise HTTPException(status_code=400, detail="Outlet name is required")
+
+    data = _load_store(db) or {
+        "last_synced_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "factory_sales": [],
+        "franchise_sales": [],
+        "custom_recipes": [],
+        "custom_outlets": [],
+    }
+    custom_outlets = data.setdefault("custom_outlets", [])
+    if not any(co.get("outlet", "").lower() == outlet_name.lower() for co in custom_outlets):
+        custom_outlets.append({"franchise": franchise_name, "outlet": outlet_name})
+    _save_store(db, data)
+
+    # Also ensure it exists in the SQLite outlets master table
+    from backend.models import Outlet
+    from backend.matching import normalize_text
+    if not db.query(Outlet).filter(Outlet.official_name == outlet_name).first():
+        db.add(Outlet(official_name=outlet_name, normalized_name=normalize_text(outlet_name), is_active=True))
+        db.commit()
+
+    return {"outlet": {"franchise": franchise_name, "outlet": outlet_name}, "data": _meta_lists(data)}
 
 
 @router.post("/sync")
