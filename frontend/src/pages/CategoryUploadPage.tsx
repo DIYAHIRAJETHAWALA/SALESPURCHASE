@@ -702,10 +702,12 @@ export const CategoryUploadPage: React.FC = () => {
       return { baseVal: qty * val, baseUnit: 'pcs', display: formatOut(qty * val, 'pcs') };
     }
 
+    const packBase = kind === 'purchase' && packs && packs > 0 ? packs : qty;
+
     // 3. Automatic real-world math by item type & Sales vs Purchase
     if (lowName.includes('fries')) {
       if (kind === 'purchase') {
-        const kg = packs && packs > 0 ? packs * 2.5 : qty * 2.5;
+        const kg = packBase * 2.5;
         return { baseVal: kg * 1000, baseUnit: 'g', display: formatOut(kg * 1000, 'g') };
       }
       // Sales: 100g per plate
@@ -714,7 +716,7 @@ export const CategoryUploadPage: React.FC = () => {
     if (lowName.includes('coffee') || lowName.includes('chocolate') || lowName.includes('choclet')) {
       if (kind === 'purchase' || lowName.includes('pouch') || lowName.includes('premix') || lowName.includes('powder')) {
         // 1 pouch = 500ml
-        return { baseVal: qty * 500, baseUnit: 'ml', display: formatOut(qty * 500, 'ml') };
+        return { baseVal: packBase * 500, baseUnit: 'ml', display: formatOut(packBase * 500, 'ml') };
       }
       const mlPerCup =
         lowName.includes('35') || lowName.includes('45') || lowName.includes('large') || lowName.includes('bigger')
@@ -725,48 +727,48 @@ export const CategoryUploadPage: React.FC = () => {
       return { baseVal: qty * mlPerCup, baseUnit: 'ml', display: formatOut(qty * mlPerCup, 'ml') };
     }
     if (lowName.includes('mayo') || lowName.includes('ketchup') || lowName.includes('sachet')) {
-      const sachets = kind === 'purchase' ? (packs && packs > 0 ? packs * 20 : qty * 20) : qty;
+      const sachets = kind === 'purchase' ? packBase * 20 : qty;
       return { baseVal: sachets, baseUnit: 'sachet', display: formatOut(sachets, 'sachet') };
     }
     if (lowName.includes('masala') || lowName.includes('seasoning') || lowName.includes('peri')) {
-      const g = (kind === 'purchase' ? qty : qty * 0.005) * 1000; // 1kg pack vs 5g per serving
+      const g = (kind === 'purchase' ? packBase : qty * 0.005) * 1000; // 1kg pack vs 5g per serving
       return { baseVal: g, baseUnit: 'g', display: formatOut(g, 'g') };
     }
     if (lowName.includes('mozzarella')) {
-      const g = (kind === 'purchase' ? qty * 2 : qty * 0.04) * 1000; // 2kg pack vs 40g per pizza
+      const g = (kind === 'purchase' ? packBase * 2 : qty * 0.04) * 1000; // 2kg pack vs 40g per pizza
       return { baseVal: g, baseUnit: 'g', display: formatOut(g, 'g') };
     }
     if (lowName.includes('chutney') || lowName.includes('chatni')) {
-      const g = (kind === 'purchase' ? qty : qty * 0.02) * 1000; // 1kg pack vs 20g per item
+      const g = (kind === 'purchase' ? packBase : qty * 0.02) * 1000; // 1kg pack vs 20g per item
       return { baseVal: g, baseUnit: 'g', display: formatOut(g, 'g') };
     }
     if (lowName.includes('jain') && lowName.includes('tikki')) {
-      const pcs = qty * 24;
-      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(qty)} pkt)` };
+      const pcs = packBase * 24;
+      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(packBase)} pkt)` };
     }
     if (lowName.includes('tikki')) {
-      const pcs = qty * 6;
-      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(qty)} pkt)` };
+      const pcs = packBase * 6;
+      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(packBase)} pkt)` };
     }
     if (lowName.includes('bun')) {
-      const pcs = qty * 6;
-      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(qty)} pkt)` };
+      const pcs = packBase * 6;
+      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(packBase)} pkt)` };
     }
     if (lowName.includes('garlic')) {
-      const pcs = qty * 15;
-      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(qty)} pkt)` };
+      const pcs = packBase * 15;
+      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(packBase)} pkt)` };
     }
     if (lowName.includes('bread') || lowName.includes('base')) {
-      const pcs = qty * 4;
-      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(qty)} pkt)` };
+      const pcs = packBase * 4;
+      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(packBase)} pkt)` };
     }
     if (lowName.includes('patty')) {
-      const pcs = qty * 20;
-      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(qty)} pkt)` };
+      const pcs = packBase * 20;
+      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(packBase)} pkt)` };
     }
     if (lowName.includes('dip')) {
-      const pcs = qty * 50;
-      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(qty)} pkt)` };
+      const pcs = packBase * 50;
+      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(packBase)} pkt)` };
     }
     if (kind === 'purchase' && packs && packs > 0 && packs !== qty) {
       return { baseVal: qty, baseUnit: 'pcs', display: `${fmt(packs)} pkt (${fmt(qty)} pcs)` };
@@ -1596,7 +1598,7 @@ export const CategoryUploadPage: React.FC = () => {
                                 <td className="py-2.5 px-3 font-medium text-slate-900">
                                   <span>{item.name}</span>
                                 </td>
-                                <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_units)}</td>
+                                <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_packs > 0 ? item.purchase_packs : item.purchase_units)}</td>
                                 <td className="py-2.5 px-3 text-right font-semibold text-amber-800 whitespace-nowrap">
                                   {formatMeasureQty(item.purchase_units, item.size, item.purchase_packs, item.name, 'purchase')}
                                 </td>
@@ -2139,7 +2141,7 @@ export const CategoryUploadPage: React.FC = () => {
                                     <td className="py-2.5 px-3 font-semibold text-slate-900">
                                       <span>{item.name}</span>
                                     </td>
-                                    <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_units)}</td>
+                                    <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_packs > 0 ? item.purchase_packs : item.purchase_units)}</td>
                                     <td className="py-2.5 px-3 text-right font-semibold text-amber-800 whitespace-nowrap">
                                       {formatMeasureQty(item.purchase_units, item.size, item.purchase_packs, item.name, 'purchase')}
                                     </td>
