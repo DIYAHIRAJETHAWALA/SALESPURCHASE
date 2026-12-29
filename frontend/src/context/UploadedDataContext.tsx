@@ -121,28 +121,53 @@ const LS_KEY = 'sppro_uploaded_datasets_v1';
 
 export const UploadedDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [datasets, setDatasets] = useState<UploadResult[]>([]);
+  const hydratedRef = React.useRef(false);
 
   useEffect(() => {
-    fetch('/api/saved')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (json && Array.isArray(json.datasets) && json.datasets.length > 0) {
-          setDatasets(json.datasets);
-          idbSaveDatasets(json.datasets);
-        } else {
-          idbLoadDatasets().then((local) => {
-            if (local && local.length > 0) setDatasets(local);
-          });
+    let cancelled = false;
+    Promise.all([
+      idbLoadDatasets(),
+      fetch('/api/saved')
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null),
+    ]).then(([localData, serverJson]) => {
+      if (cancelled) return;
+      const serverData: UploadResult[] =
+        serverJson && Array.isArray(serverJson.datasets) ? serverJson.datasets : [];
+
+      // Merge server + local by filename so nothing is ever lost on reload or Render restart
+      const mergedMap = new Map<string, UploadResult>();
+      for (const d of localData || []) {
+        if (d?.filename) mergedMap.set(d.filename, d);
+      }
+      for (const d of serverData) {
+        if (d?.filename) mergedMap.set(d.filename, d);
+      }
+      const merged = Array.from(mergedMap.values());
+
+      hydratedRef.current = true;
+      if (merged.length > 0) {
+        setDatasets(merged);
+        idbSaveDatasets(merged);
+        // If Render restarted and server was empty, restore local history back to server
+        if (serverData.length === 0 && (localData?.length || 0) > 0) {
+          fetch('/api/saved', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ datasets: merged }),
+          })
+            .then(() => fetch('/api/factory-franchise/sync', { method: 'POST' }))
+            .catch(() => {});
         }
-      })
-      .catch(() => {
-        idbLoadDatasets().then((local) => {
-          if (local && local.length > 0) setDatasets(local);
-        });
-      });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
+    if (!hydratedRef.current) return;
     idbSaveDatasets(datasets);
   }, [datasets]);
 
