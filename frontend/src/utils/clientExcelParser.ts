@@ -18,7 +18,7 @@ const PACK_CONVERSIONS: Record<string, PackConversion> = {
   'MOZZARELLA CHEESE': { unit_multiplier: 1, pack_desc: '1pkt = 2kg' },
   'GLASS': { unit_multiplier: 100, pack_desc: '1pkt = 100pcs' },
   'CORN BALL': { unit_multiplier: 24, pack_desc: '1pkt = 24pcs' },
-  'VEG TIKKI': { unit_multiplier: 240, pack_desc: '1cr = 240pcs' },
+  'VEG TIKKI': { unit_multiplier: 6, pack_desc: '1pkt = 6pcs' },
   'COLD CHOCOLATE': { unit_multiplier: 32, pack_desc: '1cr = 32pouch = 500ml' },
   'TOM MAYO': { unit_multiplier: 1, pack_desc: '1 = 1kg' },
   'PIZZA': { unit_multiplier: 4, pack_desc: '1pkt = 4pcs' },

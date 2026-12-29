@@ -673,6 +673,12 @@ export const CategoryUploadPage: React.FC = () => {
       return `${fmt(baseVal)} pcs`;
     };
 
+    const packBase = kind === 'purchase' && packs && packs > 0 ? packs : qty;
+    if (lowName.includes('tikki') && !lowName.includes('jain')) {
+      const pcs = packBase * 6;
+      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(packBase)} pkt)` };
+    }
+
     // 1. Explicit size string with '=' (e.g. "1 pkt = 2.5 kg")
     if (raw.includes('=')) {
       const lastSeg = raw.split('=').map((s) => s.trim()).pop() || '';
