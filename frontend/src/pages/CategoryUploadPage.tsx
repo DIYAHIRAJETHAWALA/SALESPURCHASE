@@ -79,6 +79,11 @@ const getMatchedSalesForPurchaseItem = (purchItem: ItemRow, outletItems: ItemRow
     );
     if (vegMatches.length > 0) return vegMatches.reduce((s, it) => s + it.sales_qty, 0);
   }
+  if (low.includes('cheesy') || low.includes('patty')) {
+    return outletItems
+      .filter((it) => it.sales_qty > 0 && getFoodCategory(it.name) === 'Burger' && (it.name.toLowerCase().includes('cheesy') || it.name.toLowerCase().includes('cheese')))
+      .reduce((s, it) => s + it.sales_qty, 0);
+  }
   return outletItems
     .filter((it) => it.sales_qty > 0 && getFoodCategory(it.name) === cat)
     .reduce((s, it) => s + it.sales_qty, 0);
@@ -680,7 +685,7 @@ export const CategoryUploadPage: React.FC = () => {
         if (u === 'g' || u === 'gm' || u === 'gms') return { baseVal: count * val, baseUnit: 'g', display: formatOut(count * val, 'g') };
         if (u === 'l' || u === 'ltr' || u === 'litre' || u === 'litres') return { baseVal: count * val * 1000, baseUnit: 'ml', display: formatOut(count * val * 1000, 'ml') };
         if (u === 'ml') return { baseVal: qty * val, baseUnit: 'ml', display: formatOut(qty * val, 'ml') };
-        return { baseVal: qty, baseUnit: 'pcs', display: formatOut(qty, 'pcs') };
+        return { baseVal: count * val, baseUnit: 'pcs', display: `${fmt(count * val)} pcs (${fmt(count)} pkt)` };
       }
     }
 
