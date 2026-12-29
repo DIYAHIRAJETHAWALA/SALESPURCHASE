@@ -651,14 +651,6 @@ export const FactoryPage: React.FC = () => {
                 >
                   Food Items &amp; Recipes ({recipeTableRows.length})
                 </button>
-                <button
-                  onClick={() => setActiveTab('entries')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    activeTab === 'entries' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Direct Edit &amp; Entries ({filteredRecords.length})
-                </button>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -889,7 +881,7 @@ export const FactoryPage: React.FC = () => {
                         key={row.outlet}
                         onClick={() => {
                           setSelectedOutlet(row.outlet);
-                          setActiveTab('entries');
+                          setActiveTab('by_material');
                         }}
                         className="hover:bg-indigo-50/40 cursor-pointer"
                       >
