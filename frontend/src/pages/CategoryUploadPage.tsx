@@ -826,9 +826,6 @@ export const CategoryUploadPage: React.FC = () => {
             <FileSpreadsheet className="w-7 h-7 text-blue-600" />
             <span>SP Difference</span>
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Upload Sales &amp; Purchase Excel/CSV files to inspect RM %, Difference, and automatically sync data across Dashboard, Factory, and Franchise pages.
-          </p>
         </div>
 
         {/* Upload Button */}

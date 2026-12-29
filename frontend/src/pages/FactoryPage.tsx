@@ -500,14 +500,6 @@ export const FactoryPage: React.FC = () => {
             <Factory className="w-6 h-6 text-indigo-600" />
             <span>Factory — Raw Material Sales to Franchise</span>
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Track how much raw material is sold by the Factory to each Franchise. Edit, add, or update any entry directly on the website.
-            {data?.last_synced_at && (
-              <span className="ml-2 text-emerald-700 font-medium">
-                Last synced: {data.last_synced_at}
-              </span>
-            )}
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">

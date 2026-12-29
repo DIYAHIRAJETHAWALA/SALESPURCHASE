@@ -584,14 +584,6 @@ export const FranchisePage: React.FC = () => {
             <Store className="w-6 h-6 text-emerald-600" />
             <span>Franchise — Food Items, Recipes &amp; Outlet Sales</span>
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Outlet-wise Burger, Sandwich, Fries, Beverages, Pizza &amp; Garlic Bread sales, plus Food Recipes with exact raw material quantities (g, kg, ml, L, pack, piece).
-            {data?.last_synced_at && (
-              <span className="ml-2 text-emerald-700 font-medium">
-                Last synced: {data.last_synced_at}
-              </span>
-            )}
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
