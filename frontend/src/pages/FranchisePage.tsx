@@ -463,11 +463,6 @@ export const FranchisePage: React.FC = () => {
       string,
       { outlet: string; category: string; purchaseQty: number; purchaseAmt: number; salesQty: number; salesAmt: number }
     >();
-    for (const co of data?.custom_outlets || []) {
-      if (selectedFranchise !== '__ALL__' && co.franchise !== selectedFranchise) continue;
-      if (selectedOutlet !== '__ALL__' && co.outlet !== selectedOutlet) continue;
-      ensure(co.outlet, co.franchise);
-    }
 
     for (const r of filteredFactory) {
       const key = `${r.outlet}__${r.category}`;
