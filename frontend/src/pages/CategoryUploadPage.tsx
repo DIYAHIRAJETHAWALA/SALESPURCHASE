@@ -24,6 +24,8 @@ import {
   CheckCircle2,
   Calendar,
   X,
+  History,
+  Trash2,
 } from 'lucide-react';
 
 const isJunkItemName = (name: string): boolean => {
@@ -96,6 +98,7 @@ export const CategoryUploadPage: React.FC = () => {
   const [endDate, setEndDate] = useState<string>('');
   const [periodLabel, setPeriodLabel] = useState<string>('');
   const [showDateInput, setShowDateInput] = useState<boolean>(false);
+  const [showHistory, setShowHistory] = useState<boolean>(false);
   const [itemSearch, setItemSearch] = useState<string>('');
   const [hideZeroSales, setHideZeroSales] = useState<boolean>(false);
   const [itemTypeFilter, setItemTypeFilter] = useState<'all' | 'sales' | 'purchase'>('all');
@@ -374,6 +377,7 @@ export const CategoryUploadPage: React.FC = () => {
           endDate: edOverride || endDate || '',
           reportType: roleOverride,
         });
+        json.uploaded_at = new Date().toLocaleString();
         uploaded.push(json);
       }
 
@@ -839,6 +843,21 @@ export const CategoryUploadPage: React.FC = () => {
           {datasets.length > 0 && (
               <button
                 type="button"
+                onClick={() => setShowHistory((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-sm font-semibold transition-colors cursor-pointer ${
+                  showHistory
+                    ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
+                    : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <History className="w-4 h-4" />
+                <span>History ({datasets.length})</span>
+              </button>
+          )}
+
+          {datasets.length > 0 && (
+              <button
+                type="button"
                 onClick={async () => {
                 setDatasets([]);
                 setActiveCategoryIdx(-1);
@@ -863,6 +882,76 @@ export const CategoryUploadPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Saved Upload History Panel */}
+      {showHistory && datasets.length > 0 && (
+        <div className="bg-white border border-indigo-200 rounded-2xl p-4 shadow-xs space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <History className="w-4 h-4 text-indigo-600" />
+              <span>Saved Sales &amp; Purchase Excel History ({datasets.length} files)</span>
+            </h3>
+            <button type="button" onClick={() => setShowHistory(false)} className="text-slate-400 hover:text-slate-700">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {datasets.map((ds, idx) => {
+              const isPurch = (ds.report_type || '').toLowerCase() === 'purchase' || ds.filename.toLowerCase().includes('purchase');
+              return (
+                <div key={ds.filename} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2.5">
+                    <span className={`px-2 py-0.5 rounded font-bold uppercase text-[10px] ${
+                      isPurch ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
+                    }`}>
+                      {isPurch ? 'Purchase' : 'Sales'}
+                    </span>
+                    <div>
+                      <p className="font-semibold text-slate-900">{ds.filename}</p>
+                      <p className="text-slate-500 text-[11px]">
+                        {ds.outlets.length} outlets • {ds.period_label || ds.category}
+                        {ds.uploaded_at ? ` • Saved: ${ds.uploaded_at}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveCategoryIdx(idx);
+                        setShowHistory(false);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold cursor-pointer"
+                    >
+                      View
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const next = datasets.filter((_, i) => i !== idx);
+                        setDatasets(next);
+                        setActiveCategoryIdx(-1);
+                        try {
+                          await fetch('/api/saved', {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ datasets: next }),
+                          });
+                          await fetch('/api/factory-franchise/sync', { method: 'POST' });
+                        } catch {}
+                      }}
+                      className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                      title="Delete from history"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Date / Period Input Panel */}
       {showDateInput && (
@@ -934,6 +1023,21 @@ export const CategoryUploadPage: React.FC = () => {
       {activeData && (
         <>
           {/* File Tabs — Merged first, then each individual file */}
+          {datasets.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowHistory((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-sm font-semibold transition-colors cursor-pointer ${
+                  showHistory
+                    ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
+                    : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <History className="w-4 h-4" />
+                <span>History ({datasets.length})</span>
+              </button>
+          )}
+
           {datasets.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               {/* Merged tab */}

@@ -107,6 +107,7 @@ export interface UploadResult {
   outlets: OutletData[];
   raw_sheets?: RawSheet[];
   recipe_bom?: RecipeBomItem[];
+  uploaded_at?: string;
 }
 
 interface UploadedDataContextValue {
@@ -127,10 +128,23 @@ export const UploadedDataProvider: React.FC<{ children: React.ReactNode }> = ({ 
       .then((json) => {
         if (json && Array.isArray(json.datasets) && json.datasets.length > 0) {
           setDatasets(json.datasets);
+          idbSaveDatasets(json.datasets);
+        } else {
+          idbLoadDatasets().then((local) => {
+            if (local && local.length > 0) setDatasets(local);
+          });
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        idbLoadDatasets().then((local) => {
+          if (local && local.length > 0) setDatasets(local);
+        });
+      });
   }, []);
+
+  useEffect(() => {
+    idbSaveDatasets(datasets);
+  }, [datasets]);
 
   return (
     <UploadedDataContext.Provider value={{ datasets, setDatasets }}>
