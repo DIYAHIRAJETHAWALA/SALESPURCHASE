@@ -674,7 +674,7 @@ export const CategoryUploadPage: React.FC = () => {
     };
 
     const packBase = kind === 'purchase' && packs && packs > 0 ? packs : qty;
-    if (lowName.includes('tikki') && !lowName.includes('jain')) {
+    if (lowName.includes('tikki')) {
       const pcs = packBase * 6;
       return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(packBase)} pkt)` };
     }
@@ -745,10 +745,6 @@ export const CategoryUploadPage: React.FC = () => {
     if (lowName.includes('chutney') || lowName.includes('chatni')) {
       const g = (kind === 'purchase' ? packBase : qty * 0.02) * 1000; // 1kg pack vs 20g per item
       return { baseVal: g, baseUnit: 'g', display: formatOut(g, 'g') };
-    }
-    if (lowName.includes('jain') && lowName.includes('tikki')) {
-      const pcs = packBase * 24;
-      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(packBase)} pkt)` };
     }
     if (lowName.includes('tikki')) {
       const pcs = packBase * 6;

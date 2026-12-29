@@ -36,7 +36,7 @@ const PACK_CONVERSIONS: Record<string, PackConversion> = {
   'TANDOORI MAYO': { unit_multiplier: 1, pack_desc: '1 = 1kg' },
   'DIP CONTAINER': { unit_multiplier: 50, pack_desc: '1 = 50pcs' },
   'NEW PIZZA DISH': { unit_multiplier: 500, pack_desc: '1pkt = 500pcs' },
-  'JAIN TIKKI': { unit_multiplier: 24, pack_desc: '1pkt = 24pcs' },
+  'JAIN TIKKI': { unit_multiplier: 6, pack_desc: '1pkt = 6pcs' },
   'NEW PIZZA BOX': { unit_multiplier: 300, pack_desc: '1pkt = 300pcs' },
 };
 
