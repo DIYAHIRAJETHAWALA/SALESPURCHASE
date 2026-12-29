@@ -708,8 +708,6 @@ export const CategoryUploadPage: React.FC = () => {
       return { baseVal: qty * val, baseUnit: 'pcs', display: formatOut(qty * val, 'pcs') };
     }
 
-    const packBase = kind === 'purchase' && packs && packs > 0 ? packs : qty;
-
     // 3. Automatic real-world math by item type & Sales vs Purchase
     if (lowName.includes('fries')) {
       if (kind === 'purchase') {
