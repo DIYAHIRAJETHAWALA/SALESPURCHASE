@@ -720,8 +720,12 @@ export const CategoryUploadPage: React.FC = () => {
       return { baseVal: qty * mlPerCup, baseUnit: 'ml', display: formatOut(qty * mlPerCup, 'ml') };
     }
     if (lowName.includes('mayo') || lowName.includes('ketchup') || lowName.includes('sachet')) {
-      const sachets = kind === 'purchase' && packs && packs > 0 ? packs * 20 : qty;
+      const sachets = kind === 'purchase' ? (packs && packs > 0 ? packs * 20 : qty * 20) : qty;
       return { baseVal: sachets, baseUnit: 'sachet', display: formatOut(sachets, 'sachet') };
+    }
+    if (lowName.includes('masala') || lowName.includes('seasoning') || lowName.includes('peri')) {
+      const g = (kind === 'purchase' ? qty : qty * 0.005) * 1000; // 1kg pack vs 5g per serving
+      return { baseVal: g, baseUnit: 'g', display: formatOut(g, 'g') };
     }
     if (lowName.includes('mozzarella')) {
       const g = (kind === 'purchase' ? qty * 2 : qty * 0.04) * 1000; // 2kg pack vs 40g per pizza
@@ -772,6 +776,41 @@ export const CategoryUploadPage: React.FC = () => {
     itemName?: string,
     kind: 'sales' | 'purchase' = 'sales'
   ): string => computeRealMeasure(qty, sizeStr, packs, itemName, kind).display;
+
+  const computePurchaseDiff = (purchItem: ItemRow, salesSource: ItemRow[]): { diffVal: number; display: string } => {
+    const bought = computeRealMeasure(purchItem.purchase_units, purchItem.size, purchItem.purchase_packs, purchItem.name, 'purchase');
+    const matchedSales = getMatchedSalesForPurchaseItem(purchItem, salesSource);
+    const lowName = String(purchItem.name || '').toLowerCase();
+    const fmt = (val: number) =>
+      Number.isInteger(val) ? val.toLocaleString() : val.toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+    let soldBase = matchedSales;
+    if (bought.baseUnit === 'g') {
+      if (lowName.includes('fries')) soldBase = matchedSales * 100;
+      else if (lowName.includes('mozzarella')) soldBase = matchedSales * 40;
+      else if (lowName.includes('masala') || lowName.includes('seasoning') || lowName.includes('peri')) soldBase = matchedSales * 5;
+      else soldBase = matchedSales * 20;
+    } else if (bought.baseUnit === 'ml') {
+      soldBase = matchedSales * 300;
+    }
+
+    const diff = bought.baseVal - soldBase;
+    const sign = diff > 0 ? '+' : diff < 0 ? '-' : '';
+    const abs = Math.abs(diff);
+
+    if (bought.baseUnit === 'g') {
+      const txt = abs >= 1000 ? `${fmt(abs / 1000)} kg` : `${fmt(abs)} g`;
+      return { diffVal: diff, display: `${sign}${txt}` };
+    }
+    if (bought.baseUnit === 'ml') {
+      const txt = abs >= 1000 ? `${fmt(abs / 1000)} L` : `${fmt(abs)} ml`;
+      return { diffVal: diff, display: `${sign}${txt}` };
+    }
+    if (bought.baseUnit === 'sachet') {
+      return { diffVal: diff, display: `${sign}${fmt(abs)} sachet` };
+    }
+    return { diffVal: diff, display: `${sign}${fmt(abs)} pcs` };
+  };
 
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -2043,7 +2082,7 @@ export const CategoryUploadPage: React.FC = () => {
                                   </td>
                                   <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{item.sales_qty > 0 ? formatNum(item.sales_qty) : ''}</td>
                                   <td className="py-2.5 px-3 text-right font-semibold text-blue-700 whitespace-nowrap">
-                                    {formatMeasureQty(item.sales_qty, item.size)}
+                                    {formatMeasureQty(item.sales_qty, item.size, undefined, item.name, 'sales')}
                                   </td>
                                 </tr>
                               ))}
@@ -2092,8 +2131,7 @@ export const CategoryUploadPage: React.FC = () => {
                                   itemSearch.trim() || selectedItem !== '__ALL_ITEMS__'
                                     ? salesItems
                                     : activeOutletData.items;
-                                const matchedSales = getMatchedSalesForPurchaseItem(item, salesSource);
-                                const diff = item.purchase_units - matchedSales;
+                                const diffInfo = computePurchaseDiff(item, salesSource);
                                 return (
                                   <tr key={`op-${item.name}-${idx}`} className="hover:bg-amber-50/40">
                                     <td className="py-2.5 px-3 font-semibold text-slate-900">
@@ -2101,10 +2139,10 @@ export const CategoryUploadPage: React.FC = () => {
                                     </td>
                                     <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatNum(item.purchase_units)}</td>
                                     <td className="py-2.5 px-3 text-right font-semibold text-amber-800 whitespace-nowrap">
-                                      {formatMeasureQty(item.purchase_units, item.size, item.purchase_packs)}
+                                      {formatMeasureQty(item.purchase_units, item.size, item.purchase_packs, item.name, 'purchase')}
                                     </td>
-                                    <td className={`py-2.5 px-3 text-right font-bold ${diff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
-                                      {diff > 0 ? `+${formatNum(diff)}` : formatNum(diff)}
+                                    <td className={`py-2.5 px-3 text-right font-bold whitespace-nowrap ${diffInfo.diffVal >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                                      {diffInfo.display}
                                     </td>
                                   </tr>
                                 );
