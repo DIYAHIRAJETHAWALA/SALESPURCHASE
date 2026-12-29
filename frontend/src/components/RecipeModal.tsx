@@ -57,8 +57,11 @@ function formatIngredientQty(ingName: string, recipe: RecipeBomItem, effectiveQt
   if (ing.includes('BASE') || (ing.includes('PIZZA') && !ing.includes('DISH') && !ing.includes('BOX') && !ing.includes('MASALA') && !ing.includes('PUREE'))) {
     return { main: `${fmt(effectiveQty)} pcs`, sub: `${fmt(effectiveQty / 4, 2)} pkt (4pcs)` };
   }
-  if (ing.includes('TIKKI')) {
+  if (ing.includes('JAIN') && ing.includes('TIKKI')) {
     return { main: `${fmt(effectiveQty)} pcs`, sub: `${fmt(effectiveQty / 6, 2)} pkt (6pcs)` };
+  }
+  if (ing.includes('TIKKI')) {
+    return { main: `${fmt(effectiveQty)} pcs`, sub: `${fmt(effectiveQty / 240, 2)} cr (240pcs)` };
   }
   if (ing.includes('PATTY')) {
     return { main: `${fmt(effectiveQty)} pcs`, sub: `${fmt(effectiveQty / 20, 2)} pkt (20pcs)` };

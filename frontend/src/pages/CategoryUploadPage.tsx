@@ -746,6 +746,10 @@ export const CategoryUploadPage: React.FC = () => {
       const g = (kind === 'purchase' ? packBase : qty * 0.02) * 1000; // 1kg pack vs 20g per item
       return { baseVal: g, baseUnit: 'g', display: formatOut(g, 'g') };
     }
+    if (lowName.includes('jain') && lowName.includes('tikki')) {
+      const pcs = packBase * 6;
+      return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(packBase)} pkt)` };
+    }
     if (lowName.includes('tikki')) {
       const pcs = packBase * 6;
       return { baseVal: pcs, baseUnit: 'pcs', display: `${fmt(pcs)} pcs (${fmt(packBase)} pkt)` };
