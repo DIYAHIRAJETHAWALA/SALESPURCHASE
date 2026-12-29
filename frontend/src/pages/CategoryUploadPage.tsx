@@ -1468,7 +1468,7 @@ export const CategoryUploadPage: React.FC = () => {
                 const salesRows = filteredAllOutletItems.filter(({ item }) => item.sales_qty > 0 || item.name.trim().toLowerCase() === 'oil');
                 const purchRows = filteredAllOutletItems.filter(({ item }) => item.purchase_packs > 0 || item.purchase_units > 0);
                 const totalS = salesRows.reduce((s, r) => s + r.item.sales_qty, 0);
-                const totalP = purchRows.reduce((s, r) => s + r.item.purchase_units, 0);
+                const totalP = purchRows.reduce((s, r) => s + (r.item.purchase_packs > 0 ? r.item.purchase_packs : r.item.purchase_units), 0);
                 const totalSAmt = salesRows.reduce((s, r) => s + getItemAmt(r.item, 'sales'), 0);
                 const totalPAmt = purchRows.reduce((s, r) => s + getItemAmt(r.item, 'purchase'), 0);
                 const diffQty = totalP - totalS;
@@ -1573,7 +1573,7 @@ export const CategoryUploadPage: React.FC = () => {
                           Purchase Items ({purchRows.length})
                         </span>
                         <span className="text-xs font-bold text-amber-700">
-                          Total Units: {formatNum(purchRows.reduce((s, r) => s + r.item.purchase_units, 0))}
+                          Total Qty: {formatNum(totalP)}
                         </span>
                       </div>
                       <div className="overflow-x-auto max-h-[600px]">
@@ -1743,7 +1743,7 @@ export const CategoryUploadPage: React.FC = () => {
                               {formatAmt(getItemAmt(item, 'sales'))}
                             </td>
                             <td className="py-3 px-4 text-right font-bold text-amber-700">
-                              {formatNum(item.purchase_units)}
+                              {formatNum(item.purchase_packs > 0 ? item.purchase_packs : item.purchase_units)}
                             </td>
                             <td className="py-3 px-4 text-right font-semibold text-amber-800 border-r border-slate-100">
                               {formatAmt(getItemAmt(item, 'purchase'))}
@@ -2211,7 +2211,7 @@ export const CategoryUploadPage: React.FC = () => {
                             {formatAmt(getItemAmt(item, 'sales'))}
                           </td>
                           <td className="py-3 px-4 text-right font-bold text-amber-700">
-                            {formatNum(item.purchase_units)}
+                            {formatNum(item.purchase_packs > 0 ? item.purchase_packs : item.purchase_units)}
                           </td>
                           <td className="py-3 px-4 text-right font-semibold text-amber-800 border-r border-slate-100">
                             {formatAmt(getItemAmt(item, 'purchase'))}
