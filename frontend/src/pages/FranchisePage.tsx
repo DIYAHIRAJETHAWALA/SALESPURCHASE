@@ -862,16 +862,6 @@ export const FranchisePage: React.FC = () => {
                     <p className="text-xs text-slate-500 mt-1">{infoMap.sub}</p>
                   </div>
 
-                  <div>
-                    <p className="text-xs font-bold uppercase text-slate-500 mb-1">What it is for</p>
-                    <p className="text-sm text-slate-700 leading-relaxed">{infoMap.purpose}</p>
-                  </div>
-
-                  <div>
-                    <p className="text-xs font-bold uppercase text-slate-500 mb-1">Where it comes from</p>
-                    <p className="text-sm text-slate-700 leading-relaxed">{infoMap.source}</p>
-                  </div>
-
                   <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
                     <p className="text-[11px] font-bold uppercase text-slate-500 mb-1">Calculation</p>
                     <p className="text-xs font-mono text-slate-800 break-words">{infoMap.formula}</p>

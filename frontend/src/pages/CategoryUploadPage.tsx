@@ -1610,16 +1610,6 @@ export const CategoryUploadPage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div>
-                        <p className="text-xs font-bold uppercase text-slate-500 mb-1">What it is for</p>
-                        <p className="text-sm text-slate-700 leading-relaxed">{infoMap.purpose}</p>
-                      </div>
-
-                      <div>
-                        <p className="text-xs font-bold uppercase text-slate-500 mb-1">Where it comes from</p>
-                        <p className="text-sm text-slate-700 leading-relaxed">{infoMap.source}</p>
-                      </div>
-
                       <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
                         <p className="text-[11px] font-bold uppercase text-slate-500 mb-1">Calculation</p>
                         <p className="text-xs font-mono text-slate-800 break-words">{infoMap.formula}</p>
@@ -2428,16 +2418,6 @@ export const CategoryUploadPage: React.FC = () => {
                           <span className="text-slate-400"> • </span>
                           <span className="font-bold text-blue-700">{rmPct}</span>
                         </div>
-                      </div>
-
-                      <div>
-                        <p className="text-xs font-bold uppercase text-slate-500 mb-1">What it is for</p>
-                        <p className="text-sm text-slate-700 leading-relaxed">{infoMap.purpose}</p>
-                      </div>
-
-                      <div>
-                        <p className="text-xs font-bold uppercase text-slate-500 mb-1">Where it comes from</p>
-                        <p className="text-sm text-slate-700 leading-relaxed">{infoMap.source}</p>
                       </div>
 
                       <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
