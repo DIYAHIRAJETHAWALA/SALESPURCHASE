@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Search,
   FileSpreadsheet,
@@ -7,6 +7,8 @@ import {
   Factory,
   Store,
   LayoutDashboard,
+  Sun,
+  Moon,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -16,6 +18,26 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => {
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('sppro_bw_theme') === 'dark';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (darkMode) {
+      root.classList.add('dark-bw');
+    } else {
+      root.classList.remove('dark-bw');
+    }
+    try {
+      localStorage.setItem('sppro_bw_theme', darkMode ? 'dark' : 'light');
+    } catch {}
+  }, [darkMode]);
+
   const navItems = [
     { id: 'factory_page', label: 'Factory (RM Sales)', icon: Factory, highlight: true },
     { id: 'franchise_page', label: 'Franchise (Food & Recipes)', icon: Store },
@@ -68,6 +90,23 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => 
           );
         })}
       </nav>
+
+      {/* Black & White Light / Dark Mode Toggle */}
+      <div className="p-3 border-t border-slate-800">
+        <button
+          type="button"
+          onClick={() => setDarkMode((v) => !v)}
+          className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors cursor-pointer"
+        >
+          <span className="flex items-center gap-2.5">
+            {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            <span>{darkMode ? 'Light Mode (B&W)' : 'Dark Mode (B&W)'}</span>
+          </span>
+          <span className="px-2 py-0.5 rounded bg-slate-900 text-[10px] uppercase">
+            {darkMode ? 'Dark' : 'Light'}
+          </span>
+        </button>
+      </div>
 
     </aside>
   );
