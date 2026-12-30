@@ -2035,66 +2035,114 @@ export const CategoryUploadPage: React.FC = () => {
           {activeOutletData && (
             <>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-                <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => setSelectedKpiInfo((v) => (v === 'sales_qty' ? null : 'sales_qty'))}
+                  className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
+                    selectedKpiInfo === 'sales_qty' ? 'border-emerald-600 ring-2 ring-emerald-200' : 'border-slate-200'
+                  }`}
+                >
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
                     <span>Total Sales Qty</span>
-                    <TrendingUp className="w-4 h-4 text-emerald-500" />
+                    <span className="flex items-center gap-1.5">
+                      <Info className="w-3.5 h-3.5 text-slate-400" />
+                      <TrendingUp className="w-4 h-4 text-emerald-500" />
+                    </span>
                   </div>
                   <div className="text-2xl font-bold text-emerald-700 mt-2">
                     {activeOutletData.summary.total_sales_qty > 0 ? formatNum(activeOutletData.summary.total_sales_qty) : '----'}
                   </div>
-                </div>
+                </button>
 
-                <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => setSelectedKpiInfo((v) => (v === 'sales_amt' ? null : 'sales_amt'))}
+                  className={`text-left bg-emerald-50/70 border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
+                    selectedKpiInfo === 'sales_amt' ? 'border-emerald-600 ring-2 ring-emerald-200' : 'border-emerald-200'
+                  }`}
+                >
                   <div className="flex items-center justify-between text-xs font-semibold text-emerald-700 uppercase">
                     <span>Sales Amount (₹)</span>
+                    <Info className="w-3.5 h-3.5 text-emerald-600" />
                   </div>
                   <div className="text-2xl font-bold text-emerald-900 mt-2">
                     {(outletAmountMap.get(activeOutletData.outlet)?.salesAmt || 0) > 0
                       ? formatAmt(outletAmountMap.get(activeOutletData.outlet)!.salesAmt)
                       : '----'}
                   </div>
-                </div>
+                </button>
 
-                <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => setSelectedKpiInfo((v) => (v === 'purch_qty' ? null : 'purch_qty'))}
+                  className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
+                    selectedKpiInfo === 'purch_qty' ? 'border-orange-600 ring-2 ring-orange-200' : 'border-slate-200'
+                  }`}
+                >
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
                     <span>Total Purchase Qty</span>
-                    <Package className="w-4 h-4 text-orange-500" />
+                    <span className="flex items-center gap-1.5">
+                      <Info className="w-3.5 h-3.5 text-slate-400" />
+                      <Package className="w-4 h-4 text-orange-500" />
+                    </span>
                   </div>
                   <div className="text-2xl font-bold text-orange-700 mt-2">
                     {activeOutletData.summary.purchase_units > 0 ? formatNum(activeOutletData.summary.purchase_units) : '----'}
                   </div>
-                </div>
+                </button>
 
-                <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => setSelectedKpiInfo((v) => (v === 'purch_amt' ? null : 'purch_amt'))}
+                  className={`text-left bg-amber-50/70 border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
+                    selectedKpiInfo === 'purch_amt' ? 'border-amber-600 ring-2 ring-amber-200' : 'border-amber-200'
+                  }`}
+                >
                   <div className="flex items-center justify-between text-xs font-semibold text-amber-700 uppercase">
                     <span>Purchase Amount (₹)</span>
+                    <Info className="w-3.5 h-3.5 text-amber-600" />
                   </div>
                   <div className="text-2xl font-bold text-amber-900 mt-2">
                     {(outletAmountMap.get(activeOutletData.outlet)?.purchAmt || 0) > 0
                       ? formatAmt(outletAmountMap.get(activeOutletData.outlet)!.purchAmt)
                       : '----'}
                   </div>
-                </div>
+                </button>
 
                 {(() => {
                   const diff = activeOutletData.summary.purchase_units - activeOutletData.summary.total_sales_qty;
                   return (
-                    <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedKpiInfo((v) => (v === 'qty_diff' ? null : 'qty_diff'))}
+                      className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
+                        selectedKpiInfo === 'qty_diff' ? 'border-rose-600 ring-2 ring-rose-200' : 'border-slate-200'
+                      }`}
+                    >
                       <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
                         <span>Diff (Purch − Sales)</span>
+                        <Info className="w-3.5 h-3.5 text-slate-400" />
                       </div>
                       <div className={`text-2xl font-bold mt-2 ${diff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
                         {diff > 0 ? `+${formatNum(diff)}` : formatNum(diff)}
                       </div>
-                    </div>
+                    </button>
                   );
                 })()}
 
-                <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => setSelectedKpiInfo((v) => (v === 'rm_pct' ? null : 'rm_pct'))}
+                  className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
+                    selectedKpiInfo === 'rm_pct' ? 'border-blue-600 ring-2 ring-blue-200' : 'border-slate-200'
+                  }`}
+                >
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
                     <span>RM %</span>
-                    <Percent className="w-4 h-4 text-blue-500" />
+                    <span className="flex items-center gap-1.5">
+                      <Info className="w-3.5 h-3.5 text-slate-400" />
+                      <Percent className="w-4 h-4 text-blue-500" />
+                    </span>
                   </div>
                   <div className="text-2xl font-bold text-blue-800 mt-2">
                     {(() => {
@@ -2104,8 +2152,151 @@ export const CategoryUploadPage: React.FC = () => {
                         : 'N/A';
                     })()}
                   </div>
-                </div>
+                </button>
               </div>
+
+              {/* Outlet / Food Category Side-View Description Drawer */}
+              {selectedKpiInfo && (() => {
+                const amts = outletAmountMap.get(activeOutletData.outlet) || { salesAmt: 0, purchAmt: 0 };
+                const sQty = activeOutletData.summary.total_sales_qty;
+                const pQty = activeOutletData.summary.purchase_units;
+                const diff = pQty - sQty;
+                const rmPct = amts.salesAmt > 0 ? `${((amts.purchAmt * 100) / amts.salesAmt).toFixed(2)}%` : 'N/A';
+                const scopeLabel = selectedFoodCategory !== '__ALL__'
+                  ? `${activeOutletData.outlet} • ${selectedFoodCategory}`
+                  : activeOutletData.outlet;
+                const salesFiles = datasets.filter((d) => d.category === 'sales').map((d) => d.filename);
+                const purchFiles = datasets.filter((d) => d.category === 'purchase').map((d) => d.filename);
+
+                const infoMap = {
+                  sales_qty: {
+                    title: 'Total Sales Qty',
+                    value: sQty > 0 ? formatNum(sQty) : '0',
+                    accent: 'text-emerald-700',
+                    purpose: 'Total food items sold for this outlet' + (selectedFoodCategory !== '__ALL__' ? ` in ${selectedFoodCategory}` : '') + '.',
+                    source: 'Sum of Qty / Quantity rows for this outlet from the uploaded Sales Excel/CSV report(s).',
+                    formula: `Outlet Sales Qty = ${formatNum(sQty)}`,
+                    files: salesFiles,
+                  },
+                  sales_amt: {
+                    title: 'Sales Amount (₹)',
+                    value: formatAmt(amts.salesAmt),
+                    accent: 'text-emerald-900',
+                    purpose: 'Total gross food sales revenue earned by this outlet.',
+                    source: 'Sum of Amount / Total (₹) rows for this outlet from the uploaded Sales Excel/CSV report(s).',
+                    formula: `Outlet Sales Amount = ${formatAmt(amts.salesAmt)}`,
+                    files: salesFiles,
+                  },
+                  purch_qty: {
+                    title: 'Total Purchase Qty',
+                    value: pQty > 0 ? formatNum(pQty) : '0',
+                    accent: 'text-orange-700',
+                    purpose: 'Total raw material units/pieces/packs purchased by this outlet from the Factory.',
+                    source: 'Sum of Purchase Qty × Pack Multiplier for this outlet from the uploaded Purchase Excel report(s).',
+                    formula: `Outlet Purchase Qty = ${formatNum(pQty)}`,
+                    files: purchFiles,
+                  },
+                  purch_amt: {
+                    title: 'Purchase Amount (₹)',
+                    value: formatAmt(amts.purchAmt),
+                    accent: 'text-amber-900',
+                    purpose: 'Total raw material purchase cost billed to this outlet.',
+                    source: 'Sum of Qty × Price (Total ₹) for this outlet from the uploaded Purchase Excel report(s).',
+                    formula: `Outlet Purchase Amount = ${formatAmt(amts.purchAmt)}`,
+                    files: purchFiles,
+                  },
+                  qty_diff: {
+                    title: 'Diff (Purch − Sales)',
+                    value: diff > 0 ? `+${formatNum(diff)}` : formatNum(diff),
+                    accent: diff >= 0 ? 'text-emerald-700' : 'text-red-600',
+                    purpose: 'Difference between Purchase Qty and Sales Qty for this outlet (+ means excess purchased; − means more sold than purchased).',
+                    source: 'Calculated directly from Total Purchase Qty minus Total Sales Qty for this outlet.',
+                    formula: `${formatNum(pQty)} − ${formatNum(sQty)} = ${diff > 0 ? '+' : ''}${formatNum(diff)}`,
+                    files: [...purchFiles, ...salesFiles],
+                  },
+                  amt_diff: {
+                    title: 'Amt Diff (S − P)',
+                    value: formatAmt(amts.salesAmt - amts.purchAmt),
+                    accent: amts.salesAmt - amts.purchAmt >= 0 ? 'text-emerald-700' : 'text-red-600',
+                    purpose: 'Gross rupee difference between Sales Amount and Purchase Amount for this outlet.',
+                    source: 'Calculated directly from Sales Amount minus Purchase Amount.',
+                    formula: `${formatAmt(amts.salesAmt)} − ${formatAmt(amts.purchAmt)} = ${formatAmt(amts.salesAmt - amts.purchAmt)}`,
+                    files: [...salesFiles, ...purchFiles],
+                  },
+                  rm_pct: {
+                    title: 'RM %',
+                    value: rmPct,
+                    accent: 'text-blue-800',
+                    purpose: 'Raw Material Cost Percentage for this outlet — shows how much of every ₹100 in Sales goes toward Raw Material Purchases.',
+                    source: 'Calculated from Purchase Amount (₹) divided by Sales Amount (₹) multiplied by 100.',
+                    formula: `(${formatAmt(amts.purchAmt)} ÷ ${formatAmt(amts.salesAmt)}) × 100 = ${rmPct}`,
+                    files: [...purchFiles, ...salesFiles],
+                  },
+                }[selectedKpiInfo];
+
+                return (
+                  <div className="fixed inset-y-0 right-0 z-50 w-full max-w-sm bg-white border-l border-slate-200 shadow-2xl p-5 flex flex-col justify-between overflow-y-auto">
+                    <div className="space-y-4">
+                      <div className="flex items-start justify-between border-b border-slate-200 pb-3">
+                        <div>
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 truncate max-w-[260px]">{scopeLabel}</p>
+                          <h3 className="text-lg font-extrabold text-slate-900 mt-0.5">{infoMap.title}</h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedKpiInfo(null)}
+                          className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
+                          title="Close"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                        <p className="text-[11px] font-bold uppercase text-slate-400">Current Value</p>
+                        <p className={`text-2xl font-extrabold mt-1 ${infoMap.accent}`}>{infoMap.value}</p>
+                      </div>
+
+                      <div>
+                        <p className="text-xs font-bold uppercase text-slate-500 mb-1">What it is for</p>
+                        <p className="text-sm text-slate-700 leading-relaxed">{infoMap.purpose}</p>
+                      </div>
+
+                      <div>
+                        <p className="text-xs font-bold uppercase text-slate-500 mb-1">Where it comes from</p>
+                        <p className="text-sm text-slate-700 leading-relaxed">{infoMap.source}</p>
+                      </div>
+
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                        <p className="text-[11px] font-bold uppercase text-slate-500 mb-1">Calculation</p>
+                        <p className="text-xs font-mono text-slate-800 break-words">{infoMap.formula}</p>
+                      </div>
+
+                      {infoMap.files.length > 0 && (
+                        <div>
+                          <p className="text-xs font-bold uppercase text-slate-500 mb-1.5">Source File(s)</p>
+                          <ul className="space-y-1">
+                            {infoMap.files.map((f, idx) => (
+                              <li key={idx} className="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 flex items-center gap-2">
+                                <FileSpreadsheet className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                                <span className="truncate">{f}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedKpiInfo(null)}
+                      className="mt-6 w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+                );
+              })()}
 
               {/* Size Breakdown Chips */}
               {Object.keys(activeOutletData.summary.size_breakdown).length > 0 && (
