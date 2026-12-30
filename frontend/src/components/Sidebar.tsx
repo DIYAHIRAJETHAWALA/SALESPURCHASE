@@ -38,6 +38,27 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => 
     } catch {}
   }, [darkMode]);
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === 'd' || e.key === 'D') {
+        setDarkMode((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   const navItems = [
     { id: 'factory_page', label: 'Factory (RM Sales)', icon: Factory, highlight: true },
     { id: 'franchise_page', label: 'Franchise (Food & Recipes)', icon: Store },
@@ -96,14 +117,20 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => 
         <button
           type="button"
           onClick={() => setDarkMode((v) => !v)}
+          title="Press D to toggle Light / Dark mode"
           className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors cursor-pointer"
         >
           <span className="flex items-center gap-2.5">
             {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            <span>{darkMode ? 'Light Mode (B&W)' : 'Dark Mode (B&W)'}</span>
+            <span>{darkMode ? 'Light Mode' : 'Dark Mode'}</span>
           </span>
-          <span className="px-2 py-0.5 rounded bg-slate-900 text-[10px] uppercase">
-            {darkMode ? 'Dark' : 'Light'}
+          <span className="flex items-center gap-1.5">
+            <kbd className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] font-bold">
+              D
+            </kbd>
+            <span className="px-2 py-0.5 rounded bg-slate-900 text-[10px] uppercase">
+              {darkMode ? 'Dark' : 'Light'}
+            </span>
           </span>
         </button>
       </div>
