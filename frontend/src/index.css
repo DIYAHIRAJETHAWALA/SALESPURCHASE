@@ -3,6 +3,10 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    filter: grayscale(100%);
+  }
+
   body {
     @apply bg-slate-50 text-slate-800 antialiased font-sans min-h-screen;
   }
