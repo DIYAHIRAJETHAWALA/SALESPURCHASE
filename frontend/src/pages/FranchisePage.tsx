@@ -34,7 +34,8 @@ import {
 import { fuzzyMatch } from '../utils/fuzzySearch';
 import { getFoodCategory } from '../utils/coreFoodFilter';
 import { DEFAULT_RECIPE_BOM, findMatchingRecipe, RecipeBomItem } from '../utils/recipeBom';
-import { getClientId } from '../utils/clientId';
+import { getClientId, clientHeaders } from '../utils/clientId';
+import { useUploadedData } from '../context/UploadedDataContext';
 import { RecipeModal } from '../components/RecipeModal';
 
 type FranchiseTab = 'outlet_categories' | 'recipes' | 'comparison' | 'entries';
@@ -133,6 +134,7 @@ const emptyRecipeForm = () => ({
 });
 
 export const FranchisePage: React.FC = () => {
+  const { datasets } = useUploadedData();
   const [data, setData] = useState<FactoryFranchiseData | null>(null);
   const [dbRecipeBom, setDbRecipeBom] = useState<RecipeBomItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -185,15 +187,27 @@ export const FranchisePage: React.FC = () => {
         .then((res) => (res.ok ? res.json() : null))
         .catch(() => null),
     ])
-      .then(([ffData, bomJson]) => {
-        setData(ffData);
+      .then(async ([ffData, bomJson]) => {
         if (bomJson && Array.isArray(bomJson.recipes) && bomJson.recipes.length > 0) {
           setDbRecipeBom(bomJson.recipes);
         }
+        if (ffData.factory_sales.length === 0 && ffData.franchise_sales.length === 0 && datasets.length > 0) {
+          try {
+            await fetch('/api/saved', {
+              method: 'PUT',
+              headers: clientHeaders({ 'Content-Type': 'application/json' }),
+              body: JSON.stringify({ datasets }),
+            });
+            const synced = await syncFactoryFranchiseData(false);
+            setData(synced);
+            return;
+          } catch {}
+        }
+        setData(ffData);
       })
       .catch((e) => setError(e.message || 'Failed to load data'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [datasets]);
 
   const handleOneClickSync = async () => {
     setSyncing(true);
@@ -710,7 +724,7 @@ export const FranchisePage: React.FC = () => {
             <Zap className="w-7 h-7" />
           </div>
           <h2 className="text-lg font-bold text-slate-800">
-            Click once to load all Factory &amp; Franchise Sales &amp; Purchase data
+            No Franchise Sales &amp; Purchase data uploaded yet
           </h2>
           <p className="text-sm text-slate-500 max-w-lg mx-auto">
             Upload your Sales &amp; Purchase Excel files in the SP Difference page to view outlet-wise Burger, Sandwich, Fries, Beverages, Pizza &amp; Garlic Bread sales, recipes, and raw materials.

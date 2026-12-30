@@ -33,7 +33,8 @@ import {
 import { fuzzyMatch } from '../utils/fuzzySearch';
 import { DEFAULT_RECIPE_BOM, findMatchingRecipe, RecipeBomItem } from '../utils/recipeBom';
 import { RecipeModal } from '../components/RecipeModal';
-import { getClientId } from '../utils/clientId';
+import { getClientId, clientHeaders } from '../utils/clientId';
+import { useUploadedData } from '../context/UploadedDataContext';
 
 type FactoryTab = 'by_mf' | 'by_franchise' | 'by_material' | 'recipes' | 'entries';
 
@@ -83,6 +84,7 @@ const emptyForm = (): Omit<FactorySaleRecord, 'id' | 'source'> => ({
 });
 
 export const FactoryPage: React.FC = () => {
+  const { datasets } = useUploadedData();
   const [data, setData] = useState<FactoryFranchiseData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [syncing, setSyncing] = useState<boolean>(false);
@@ -128,15 +130,27 @@ export const FactoryPage: React.FC = () => {
         .then((res) => (res.ok ? res.json() : null))
         .catch(() => null),
     ])
-      .then(([res, bomJson]) => {
-        setData(res);
+      .then(async ([res, bomJson]) => {
         if (bomJson && Array.isArray(bomJson.recipes) && bomJson.recipes.length > 0) {
           setDbRecipeBom(bomJson.recipes);
         }
+        if (res.factory_sales.length === 0 && datasets.length > 0) {
+          try {
+            await fetch('/api/saved', {
+              method: 'PUT',
+              headers: clientHeaders({ 'Content-Type': 'application/json' }),
+              body: JSON.stringify({ datasets }),
+            });
+            const synced = await syncFactoryFranchiseData(false);
+            setData(synced);
+            return;
+          } catch {}
+        }
+        setData(res);
       })
       .catch((e) => setError(e.message || 'Failed to load data'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [datasets]);
 
   const handleOneClickSync = async () => {
     setSyncing(true);
@@ -547,7 +561,7 @@ export const FactoryPage: React.FC = () => {
             <Zap className="w-7 h-7" />
           </div>
           <h2 className="text-lg font-bold text-slate-800">
-            Click once to load all Factory &amp; Franchise Sales &amp; Purchase data
+            No Factory Sales data uploaded yet
           </h2>
           <p className="text-sm text-slate-500 max-w-lg mx-auto">
             Upload your Sales &amp; Purchase Excel files in the SP Difference page to automatically populate raw material sales and food item data.
