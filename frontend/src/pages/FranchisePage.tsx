@@ -405,7 +405,39 @@ export const FranchisePage: React.FC = () => {
         rmPct: row.salesAmt > 0 ? (row.purchaseAmt * 100) / row.salesAmt : null,
       }))
       .sort((a, b) => b.totalFoodQty - a.totalFoodQty || b.salesAmt - a.salesAmt);
-  }, [filteredFactory, filteredFranchise]);
+  }, [filteredFactory, filteredFranchise, data?.custom_outlets, selectedFranchise, selectedOutlet]);
+
+  // 1b. Master Franchise Summary Cards (Total Sales + Outlets per Master Franchise)
+  const masterFranchiseCards = useMemo(() => {
+    const map = new Map<
+      string,
+      { franchise: string; outlets: Set<string>; totalFoodQty: number; salesAmt: number; purchaseAmt: number }
+    >();
+    const allFac = (data?.factory_sales || []).filter((r) => selectedPeriod === '__ALL__' || r.period === selectedPeriod);
+    const allFra = (data?.franchise_sales || []).filter((r) => selectedPeriod === '__ALL__' || r.period === selectedPeriod);
+
+    for (const co of data?.custom_outlets || []) {
+      const cur = map.get(co.franchise) || { franchise: co.franchise, outlets: new Set(), totalFoodQty: 0, salesAmt: 0, purchaseAmt: 0 };
+      cur.outlets.add(co.outlet);
+      map.set(co.franchise, cur);
+    }
+    for (const r of allFac) {
+      const mf = r.franchise || 'Other / Direct';
+      const cur = map.get(mf) || { franchise: mf, outlets: new Set(), totalFoodQty: 0, salesAmt: 0, purchaseAmt: 0 };
+      cur.outlets.add(r.outlet);
+      cur.purchaseAmt += r.amount || 0;
+      map.set(mf, cur);
+    }
+    for (const r of allFra) {
+      const mf = r.franchise || 'Other / Direct';
+      const cur = map.get(mf) || { franchise: mf, outlets: new Set(), totalFoodQty: 0, salesAmt: 0, purchaseAmt: 0 };
+      cur.outlets.add(r.outlet);
+      cur.totalFoodQty += r.total_qty || 0;
+      cur.salesAmt += r.sales_amount || 0;
+      map.set(mf, cur);
+    }
+    return Array.from(map.values()).sort((a, b) => b.salesAmt - a.salesAmt || b.totalFoodQty - a.totalFoodQty);
+  }, [data?.factory_sales, data?.franchise_sales, data?.custom_outlets, selectedPeriod]);
 
   // 2. Merged Food Items & Recipes with Outlet-wise Qty + Raw Material Quantities (g/kg/ml/L/pack/piece)
   const recipeCategories = useMemo(() => {
@@ -1140,9 +1172,43 @@ export const FranchisePage: React.FC = () => {
             </form>
           )}
 
-          {/* TAB 1: Outlet-Wise Category Sales (Burger, Sandwich, Fries, Beverages, Pizza, Garlic Bread) */}
+          {/* TAB 1: Master Franchise Cards + Outlet-Wise Category Sales */}
           {activeTab === 'outlet_categories' && (
-            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+            <div className="space-y-4">
+              {masterFranchiseCards.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  {masterFranchiseCards.map((mf) => {
+                    const isSelected = selectedFranchise === mf.franchise;
+                    const rmPct = mf.salesAmt > 0 ? (mf.purchaseAmt * 100) / mf.salesAmt : null;
+                    return (
+                      <button
+                        key={mf.franchise}
+                        type="button"
+                        onClick={() => {
+                          setSelectedFranchise(isSelected ? '__ALL__' : mf.franchise);
+                          setSelectedOutlet('__ALL__');
+                        }}
+                        className={`text-left p-4 rounded-2xl border transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-md'
+                            : 'bg-white text-slate-900 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/30'
+                        }`}
+                      >
+                        <div className={`text-xs font-bold uppercase truncate ${isSelected ? 'text-indigo-100' : 'text-indigo-700'}`}>
+                          {mf.franchise}
+                        </div>
+                        <div className="text-lg font-extrabold mt-1">{fmtCurr(mf.salesAmt)}</div>
+                        <div className={`text-xs mt-1 flex items-center justify-between ${isSelected ? 'text-indigo-100' : 'text-slate-500'}`}>
+                          <span>{mf.outlets.size} outlets • {fmtNum(mf.totalFoodQty)} sold</span>
+                          {rmPct !== null && <span className="font-semibold">{rmPct.toFixed(1)}% RM</span>}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
               <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between text-xs text-slate-600">
                 <span className="font-semibold">
                   Outlet-Wise Food Category Sales (Click any outlet to see its Food Items &amp; Raw Material Recipes)
@@ -1195,6 +1261,7 @@ export const FranchisePage: React.FC = () => {
                   </tbody>
                 </table>
               </div>
+            </div>
             </div>
           )}
 
