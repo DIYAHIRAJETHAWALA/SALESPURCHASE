@@ -34,6 +34,7 @@ import {
 import { fuzzyMatch } from '../utils/fuzzySearch';
 import { getFoodCategory } from '../utils/coreFoodFilter';
 import { DEFAULT_RECIPE_BOM, findMatchingRecipe, RecipeBomItem } from '../utils/recipeBom';
+import { getClientId } from '../utils/clientId';
 import { RecipeModal } from '../components/RecipeModal';
 
 type FranchiseTab = 'outlet_categories' | 'recipes' | 'comparison' | 'entries';
@@ -684,7 +685,7 @@ export const FranchisePage: React.FC = () => {
 
           {hasData && (
             <a
-              href="/api/factory-franchise/export?scope=franchise"
+              href={`/api/factory-franchise/export?scope=franchise&client_id=${encodeURIComponent(getClientId())}`}
               className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm hover:bg-slate-200 transition-all"
             >
               <Download className="w-4 h-4" />

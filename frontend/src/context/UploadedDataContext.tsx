@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { RecipeBomItem } from '../utils/recipeBom';
+import { clientHeaders } from '../utils/clientId';
 
 const IDB_NAME = 'sppro_uploaded_store';
 const IDB_STORE = 'datasets';
@@ -127,7 +128,7 @@ export const UploadedDataProvider: React.FC<{ children: React.ReactNode }> = ({ 
     let cancelled = false;
     Promise.all([
       idbLoadDatasets(),
-      fetch('/api/saved')
+      fetch('/api/saved', { headers: clientHeaders() })
         .then((res) => (res.ok ? res.json() : null))
         .catch(() => null),
     ]).then(([localData, serverJson]) => {
@@ -135,7 +136,7 @@ export const UploadedDataProvider: React.FC<{ children: React.ReactNode }> = ({ 
       const serverData: UploadResult[] =
         serverJson && Array.isArray(serverJson.datasets) ? serverJson.datasets : [];
 
-      // Merge server + local by filename so nothing is ever lost on reload or Render restart
+      // Merge this browser's own local IndexedDB + its own scoped server store
       const mergedMap = new Map<string, UploadResult>();
       for (const d of localData || []) {
         if (d?.filename) mergedMap.set(d.filename, d);
@@ -149,14 +150,19 @@ export const UploadedDataProvider: React.FC<{ children: React.ReactNode }> = ({ 
       if (merged.length > 0) {
         setDatasets(merged);
         idbSaveDatasets(merged);
-        // If Render restarted and server was empty, restore local history back to server
+        // If Render restarted and server was empty for this user, restore their local history to their own scoped store
         if (serverData.length === 0 && (localData?.length || 0) > 0) {
           fetch('/api/saved', {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            headers: clientHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({ datasets: merged }),
           })
-            .then(() => fetch('/api/factory-franchise/sync', { method: 'POST' }))
+            .then(() =>
+              fetch('/api/factory-franchise/sync', {
+                method: 'POST',
+                headers: clientHeaders(),
+              })
+            )
             .catch(() => {});
         }
       }

@@ -9,6 +9,7 @@ import { normalizeOutletStr, resolveCanonicalOutlet, isTotalRowLabel } from '../
 import { isCoreFoodItem, CORE_FOOD_CATEGORIES, FoodCategory, getFoodCategory } from '../utils/coreFoodFilter';
 import { fuzzyMatch } from '../utils/fuzzySearch';
 import { parseExcelFileClientSide } from '../utils/clientExcelParser';
+import { clientHeaders } from '../utils/clientId';
 import { RecipeModal } from '../components/RecipeModal';
 import { DEFAULT_RECIPE_BOM, findMatchingRecipe, RecipeBomItem } from '../utils/recipeBom';
 import {
@@ -394,14 +395,17 @@ export const CategoryUploadPage: React.FC = () => {
       for (const u of uploaded) existing.set(u.filename, u);
       const nextDatasets = [...existing.values()];
       setDatasets(nextDatasets);
-      // Persist uploaded Excels to SQLite and sync Factory, Franchise & Dashboard pages
+      // Persist uploaded Excels to this user's own scoped store and sync Factory & Franchise pages
       try {
         await fetch('/api/saved', {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+          headers: clientHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ datasets: nextDatasets }),
         });
-        await fetch('/api/factory-franchise/sync', { method: 'POST' });
+        await fetch('/api/factory-franchise/sync', {
+          method: 'POST',
+          headers: clientHeaders(),
+        });
       } catch {
         // Non-blocking sync fallback
       }
@@ -919,10 +923,13 @@ export const CategoryUploadPage: React.FC = () => {
                 try {
                   await fetch('/api/saved', {
                     method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: clientHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({ datasets: [] }),
                   });
-                  await fetch('/api/factory-franchise/sync', { method: 'POST' });
+                  await fetch('/api/factory-franchise/sync', {
+                    method: 'POST',
+                    headers: clientHeaders(),
+                  });
                 } catch {}
               }}
               className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm transition-colors"
@@ -985,10 +992,13 @@ export const CategoryUploadPage: React.FC = () => {
                         try {
                           await fetch('/api/saved', {
                             method: 'PUT',
-                            headers: { 'Content-Type': 'application/json' },
+                            headers: clientHeaders({ 'Content-Type': 'application/json' }),
                             body: JSON.stringify({ datasets: next }),
                           });
-                          await fetch('/api/factory-franchise/sync', { method: 'POST' });
+                          await fetch('/api/factory-franchise/sync', {
+                            method: 'POST',
+                            headers: clientHeaders(),
+                          });
                         } catch {}
                       }}
                       className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"

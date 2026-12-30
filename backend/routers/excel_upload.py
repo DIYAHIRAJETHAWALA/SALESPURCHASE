@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 import openpyxl
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -826,10 +826,16 @@ class SavedDatasetsPayload(BaseModel):
 
 
 @router.get("/saved")
-def get_saved_datasets(db: Session = Depends(get_db)):
+def get_saved_datasets(
+    db: Session = Depends(get_db),
+    x_client_id: Optional[str] = Header(default=None, alias="X-Client-Id"),
+):
+    if not x_client_id or not x_client_id.strip():
+        return {"datasets": []}
+    key = f"uploaded_datasets:{x_client_id.strip()}"
     row = (
         db.query(PersistedDatasetStore)
-        .filter(PersistedDatasetStore.store_key == "uploaded_datasets")
+        .filter(PersistedDatasetStore.store_key == key)
         .first()
     )
     if not row or not row.payload_json:
@@ -842,18 +848,25 @@ def get_saved_datasets(db: Session = Depends(get_db)):
 
 
 @router.put("/saved")
-def put_saved_datasets(payload: SavedDatasetsPayload, db: Session = Depends(get_db)):
+def put_saved_datasets(
+    payload: SavedDatasetsPayload,
+    db: Session = Depends(get_db),
+    x_client_id: Optional[str] = Header(default=None, alias="X-Client-Id"),
+):
+    if not x_client_id or not x_client_id.strip():
+        raise HTTPException(status_code=400, detail="X-Client-Id header is required")
+    key = f"uploaded_datasets:{x_client_id.strip()}"
     # pyrefly: ignore[unknown-name]
     serialized = json.dumps(payload.datasets)
     row = (
         db.query(PersistedDatasetStore)
-        .filter(PersistedDatasetStore.store_key == "uploaded_datasets")
+        .filter(PersistedDatasetStore.store_key == key)
         .first()
     )
     if row:
         row.payload_json = serialized
     else:
-        row = PersistedDatasetStore(store_key="uploaded_datasets", payload_json=serialized)
+        row = PersistedDatasetStore(store_key=key, payload_json=serialized)
         db.add(row)
     db.commit()
     return {"status": "saved", "count": len(payload.datasets)}

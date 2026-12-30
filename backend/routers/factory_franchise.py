@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 import openpyxl
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from openpyxl.styles import Alignment, Font, PatternFill
 from pydantic import BaseModel
@@ -129,10 +129,18 @@ class CustomRecipeIn(BaseModel):
     ingredients: List[CustomRecipeIngredientIn] = []
 
 
-def _load_store(db: Session) -> Optional[Dict[str, Any]]:
+def _store_key_for(client_id: Optional[str]) -> Optional[str]:
+    cid = (client_id or "").strip()
+    return f"{STORE_KEY}:{cid}" if cid else None
+
+
+def _load_store(db: Session, client_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    key = _store_key_for(client_id)
+    if not key:
+        return None
     row = (
         db.query(PersistedDatasetStore)
-        .filter(PersistedDatasetStore.store_key == STORE_KEY)
+        .filter(PersistedDatasetStore.store_key == key)
         .first()
     )
     if not row or not row.payload_json:
@@ -146,17 +154,20 @@ def _load_store(db: Session) -> Optional[Dict[str, Any]]:
     return None
 
 
-def _save_store(db: Session, payload: Dict[str, Any]) -> None:
+def _save_store(db: Session, payload: Dict[str, Any], client_id: Optional[str] = None) -> None:
+    key = _store_key_for(client_id)
+    if not key:
+        raise HTTPException(status_code=400, detail="X-Client-Id header is required")
     serialized = json.dumps(payload, ensure_ascii=False)
     row = (
         db.query(PersistedDatasetStore)
-        .filter(PersistedDatasetStore.store_key == STORE_KEY)
+        .filter(PersistedDatasetStore.store_key == key)
         .first()
     )
     if row:
         row.payload_json = serialized
     else:
-        row = PersistedDatasetStore(store_key=STORE_KEY, payload_json=serialized)
+        row = PersistedDatasetStore(store_key=key, payload_json=serialized)
         db.add(row)
     db.commit()
 
@@ -212,103 +223,23 @@ def _meta_lists(data: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _build_from_sources(db: Session, force_refresh: bool = False) -> Dict[str, Any]:
+def _build_from_sources(db: Session, client_id: Optional[str] = None, force_refresh: bool = False) -> Dict[str, Any]:
     factory_sales: List[Dict[str, Any]] = []
     franchise_sales: List[Dict[str, Any]] = []
 
-    # 1. Load from DATA.xlsx / data_xlsx_cache.json
-    xlsx_data = load_data_xlsx(force_refresh=force_refresh)
-    for rec in xlsx_data.get("records", []):
-        outlet = (rec.get("outlet") or "").strip()
-        if not outlet:
-            continue
-        item = (rec.get("item") or "Unknown").strip()
-        category = (rec.get("category") or "General").strip()
-        period = (rec.get("period") or rec.get("sheet") or "DATA.xlsx").strip()
+    cid = (client_id or "").strip()
+    if not cid:
+        return {
+            "last_synced_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "factory_sales": factory_sales,
+            "franchise_sales": franchise_sales,
+            "custom_recipes": [],
+        }
 
-        p_qty = rec.get("purchase_qty")
-        p_packs = rec.get("purchase_packs")
-        p_amt = rec.get("purchase_amount")
-        p_unit = (rec.get("purchase_unit") or "Units").strip()
-
-        if (p_qty is not None and p_qty > 0) or (p_amt is not None and p_amt > 0):
-            factory_sales.append({
-                "id": f"fac_{uuid.uuid4().hex[:10]}",
-                "period": period,
-                "outlet": outlet,
-                "raw_material": item,
-                "category": category,
-                "qty": round(float(p_qty or 0.0), 2),
-                "packs": round(float(p_packs), 2) if p_packs is not None else None,
-                "unit": p_unit,
-                "amount": round(float(p_amt or 0.0), 2),
-                "source": "DATA.xlsx",
-            })
-
-        s_qty = rec.get("sales_qty")
-        s_amt = rec.get("sales_amount")
-        s_unit = (rec.get("sales_unit") or "Units").strip()
-        if (s_qty is not None and s_qty > 0) or (s_amt is not None and s_amt > 0):
-            qty_val = round(float(s_qty or 0.0), 2)
-            franchise_sales.append({
-                "id": f"fra_{uuid.uuid4().hex[:10]}",
-                "period": period,
-                "outlet": outlet,
-                "food_item": item,
-                "category": category,
-                "individual_qty": qty_val,
-                "combo_qty": 0.0,
-                "total_qty": qty_val,
-                "unit": s_unit,
-                "sales_amount": round(float(s_amt or 0.0), 2),
-                "making_cost_per_unit": None,
-                "source": "DATA.xlsx",
-            })
-
-    # Fries rows from DATA.xlsx
-    for fr in xlsx_data.get("fries_rows", []):
-        outlet = (fr.get("outlet") or "").strip()
-        if not outlet:
-            continue
-        period = (fr.get("period") or "Fries Report").strip()
-        packs = fr.get("packs_purchased")
-        total_kg = fr.get("total_kg")
-        if packs is not None and packs > 0:
-            factory_sales.append({
-                "id": f"fac_{uuid.uuid4().hex[:10]}",
-                "period": period,
-                "outlet": outlet,
-                "raw_material": f"French Fries ({fr.get('pack_size_kg', 2.5)} KG Pack)",
-                "category": "French Fries",
-                "qty": round(float(total_kg if total_kg is not None else packs), 2),
-                "packs": round(float(packs), 2),
-                "unit": "KG",
-                "amount": 0.0,
-                "source": "DATA.xlsx",
-            })
-        s_plates = fr.get("sales_plates")
-        s_amt = fr.get("sales_amount")
-        if (s_plates is not None and s_plates > 0) or (s_amt is not None and s_amt > 0):
-            qty_val = round(float(s_plates or 0.0), 2)
-            franchise_sales.append({
-                "id": f"fra_{uuid.uuid4().hex[:10]}",
-                "period": period,
-                "outlet": outlet,
-                "food_item": "French Fries (Plates)",
-                "category": "French Fries",
-                "individual_qty": qty_val,
-                "combo_qty": 0.0,
-                "total_qty": qty_val,
-                "unit": "Plates",
-                "sales_amount": round(float(s_amt or 0.0), 2),
-                "making_cost_per_unit": None,
-                "source": "DATA.xlsx",
-            })
-
-    # 2. Also include any uploaded Excel datasets saved in PersistedDatasetStore
+    # Load ONLY this user/browser's own uploaded Excel datasets (no old DATA.xlsx or other users' data)
     up_row = (
         db.query(PersistedDatasetStore)
-        .filter(PersistedDatasetStore.store_key == "uploaded_datasets")
+        .filter(PersistedDatasetStore.store_key == f"uploaded_datasets:{cid}")
         .first()
     )
     if up_row and up_row.payload_json:
@@ -373,8 +304,11 @@ def _build_from_sources(db: Session, force_refresh: bool = False) -> Dict[str, A
 
 
 @router.get("/data")
-def get_factory_franchise_data(db: Session = Depends(get_db)):
-    data = _load_store(db)
+def get_factory_franchise_data(
+    db: Session = Depends(get_db),
+    x_client_id: Optional[str] = Header(default=None, alias="X-Client-Id"),
+):
+    data = _load_store(db, x_client_id)
     if not data:
         return {
             "synced": False,
@@ -399,14 +333,18 @@ class FranchiseOutletIn(BaseModel):
 
 
 @router.post("/outlet")
-def add_franchise_outlet(payload: FranchiseOutletIn, db: Session = Depends(get_db)):
+def add_franchise_outlet(
+    payload: FranchiseOutletIn,
+    db: Session = Depends(get_db),
+    x_client_id: Optional[str] = Header(default=None, alias="X-Client-Id"),
+):
     """Register a newly opened Franchise outlet directly from the website."""
     outlet_name = payload.outlet.strip()
     franchise_name = payload.franchise.strip() or "Other / Direct"
     if not outlet_name:
         raise HTTPException(status_code=400, detail="Outlet name is required")
 
-    data = _load_store(db) or {
+    data = _load_store(db, x_client_id) or {
         "last_synced_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "factory_sales": [],
         "franchise_sales": [],
@@ -416,7 +354,7 @@ def add_franchise_outlet(payload: FranchiseOutletIn, db: Session = Depends(get_d
     custom_outlets = data.setdefault("custom_outlets", [])
     if not any(co.get("outlet", "").lower() == outlet_name.lower() for co in custom_outlets):
         custom_outlets.append({"franchise": franchise_name, "outlet": outlet_name})
-    _save_store(db, data)
+    _save_store(db, data, x_client_id)
 
     # Also ensure it exists in the SQLite outlets master table
     from backend.models import Outlet
@@ -433,25 +371,30 @@ def sync_factory_franchise_data(
     force_refresh: bool = Query(False),
     keep_manual: bool = Query(True),
     db: Session = Depends(get_db),
+    x_client_id: Optional[str] = Header(default=None, alias="X-Client-Id"),
 ):
-    """1-Click Sync: Loads all Factory & Franchise Sales/Purchase data into SQLite."""
-    existing = _load_store(db) if keep_manual else None
+    """Sync this user's uploaded Sales/Purchase data into their isolated Factory & Franchise store."""
+    existing = _load_store(db, x_client_id) if keep_manual else None
     manual_fac = [r for r in (existing or {}).get("factory_sales", []) if r.get("source") == "manual"]
     manual_fra = [r for r in (existing or {}).get("franchise_sales", []) if r.get("source") == "manual"]
     saved_recipes = (existing or {}).get("custom_recipes", [])
 
-    fresh = _build_from_sources(db, force_refresh=force_refresh)
+    fresh = _build_from_sources(db, x_client_id, force_refresh=force_refresh)
     fresh["factory_sales"] = manual_fac + fresh["factory_sales"]
     fresh["franchise_sales"] = manual_fra + fresh["franchise_sales"]
     fresh["custom_recipes"] = saved_recipes
-    _save_store(db, fresh)
+    _save_store(db, fresh, x_client_id)
     return _meta_lists(fresh)
 
 
 @router.post("/recipe")
-def save_custom_recipe(payload: CustomRecipeIn, db: Session = Depends(get_db)):
+def save_custom_recipe(
+    payload: CustomRecipeIn,
+    db: Session = Depends(get_db),
+    x_client_id: Optional[str] = Header(default=None, alias="X-Client-Id"),
+):
     """Add or update a custom food recipe (with g/kg/ml/L/pack/piece ingredients) directly from the website."""
-    data = _load_store(db) or {
+    data = _load_store(db, x_client_id) or {
         "last_synced_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "factory_sales": [],
         "franchise_sales": [],
@@ -498,13 +441,17 @@ def save_custom_recipe(payload: CustomRecipeIn, db: Session = Depends(get_db)):
     else:
         recipes.insert(0, new_rec)
 
-    _save_store(db, data)
+    _save_store(db, data, x_client_id)
     return {"recipe": new_rec, "data": _meta_lists(data)}
 
 
 @router.delete("/recipe/{recipe_id}")
-def delete_custom_recipe(recipe_id: str, db: Session = Depends(get_db)):
-    data = _load_store(db)
+def delete_custom_recipe(
+    recipe_id: str,
+    db: Session = Depends(get_db),
+    x_client_id: Optional[str] = Header(default=None, alias="X-Client-Id"),
+):
+    data = _load_store(db, x_client_id)
     if not data:
         raise HTTPException(status_code=404, detail="No data loaded")
     recipes = data.get("custom_recipes", [])
@@ -512,13 +459,17 @@ def delete_custom_recipe(recipe_id: str, db: Session = Depends(get_db)):
     data["custom_recipes"] = [r for r in recipes if r.get("id") != recipe_id]
     if len(data["custom_recipes"]) == before:
         raise HTTPException(status_code=404, detail="Custom recipe not found")
-    _save_store(db, data)
+    _save_store(db, data, x_client_id)
     return {"deleted": recipe_id, "data": _meta_lists(data)}
 
 
 @router.post("/factory-sale")
-def add_factory_sale(payload: FactorySaleIn, db: Session = Depends(get_db)):
-    data = _load_store(db) or {"last_synced_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "factory_sales": [], "franchise_sales": []}
+def add_factory_sale(
+    payload: FactorySaleIn,
+    db: Session = Depends(get_db),
+    x_client_id: Optional[str] = Header(default=None, alias="X-Client-Id"),
+):
+    data = _load_store(db, x_client_id) or {"last_synced_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "factory_sales": [], "franchise_sales": []}
     row = {
         "id": f"fac_{uuid.uuid4().hex[:10]}",
         "period": payload.period.strip() or "Manual Entry",
@@ -534,13 +485,18 @@ def add_factory_sale(payload: FactorySaleIn, db: Session = Depends(get_db)):
     }
     data["factory_sales"].insert(0, row)
     data["last_synced_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    _save_store(db, data)
+    _save_store(db, data, x_client_id)
     return {"record": row, "data": _meta_lists(data)}
 
 
 @router.put("/factory-sale/{record_id}")
-def update_factory_sale(record_id: str, payload: FactorySaleIn, db: Session = Depends(get_db)):
-    data = _load_store(db)
+def update_factory_sale(
+    record_id: str,
+    payload: FactorySaleIn,
+    db: Session = Depends(get_db),
+    x_client_id: Optional[str] = Header(default=None, alias="X-Client-Id"),
+):
+    data = _load_store(db, x_client_id)
     if not data:
         raise HTTPException(status_code=404, detail="No data loaded")
     found = None
@@ -559,26 +515,34 @@ def update_factory_sale(record_id: str, payload: FactorySaleIn, db: Session = De
             break
     if not found:
         raise HTTPException(status_code=404, detail="Factory sale record not found")
-    _save_store(db, data)
+    _save_store(db, data, x_client_id)
     return {"record": found, "data": _meta_lists(data)}
 
 
 @router.delete("/factory-sale/{record_id}")
-def delete_factory_sale(record_id: str, db: Session = Depends(get_db)):
-    data = _load_store(db)
+def delete_factory_sale(
+    record_id: str,
+    db: Session = Depends(get_db),
+    x_client_id: Optional[str] = Header(default=None, alias="X-Client-Id"),
+):
+    data = _load_store(db, x_client_id)
     if not data:
         raise HTTPException(status_code=404, detail="No data loaded")
     before = len(data["factory_sales"])
     data["factory_sales"] = [r for r in data["factory_sales"] if r.get("id") != record_id]
     if len(data["factory_sales"]) == before:
         raise HTTPException(status_code=404, detail="Factory sale record not found")
-    _save_store(db, data)
+    _save_store(db, data, x_client_id)
     return {"deleted": record_id, "data": _meta_lists(data)}
 
 
 @router.post("/franchise-sale")
-def add_franchise_sale(payload: FranchiseSaleIn, db: Session = Depends(get_db)):
-    data = _load_store(db) or {"last_synced_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "factory_sales": [], "franchise_sales": []}
+def add_franchise_sale(
+    payload: FranchiseSaleIn,
+    db: Session = Depends(get_db),
+    x_client_id: Optional[str] = Header(default=None, alias="X-Client-Id"),
+):
+    data = _load_store(db, x_client_id) or {"last_synced_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "factory_sales": [], "franchise_sales": []}
     total = payload.total_qty if payload.total_qty is not None else (payload.individual_qty + payload.combo_qty)
     row = {
         "id": f"fra_{uuid.uuid4().hex[:10]}",
@@ -597,13 +561,18 @@ def add_franchise_sale(payload: FranchiseSaleIn, db: Session = Depends(get_db)):
     }
     data["franchise_sales"].insert(0, row)
     data["last_synced_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    _save_store(db, data)
+    _save_store(db, data, x_client_id)
     return {"record": row, "data": _meta_lists(data)}
 
 
 @router.put("/franchise-sale/{record_id}")
-def update_franchise_sale(record_id: str, payload: FranchiseSaleIn, db: Session = Depends(get_db)):
-    data = _load_store(db)
+def update_franchise_sale(
+    record_id: str,
+    payload: FranchiseSaleIn,
+    db: Session = Depends(get_db),
+    x_client_id: Optional[str] = Header(default=None, alias="X-Client-Id"),
+):
+    data = _load_store(db, x_client_id)
     if not data:
         raise HTTPException(status_code=404, detail="No data loaded")
     found = None
@@ -629,29 +598,35 @@ def update_franchise_sale(record_id: str, payload: FranchiseSaleIn, db: Session 
             break
     if not found:
         raise HTTPException(status_code=404, detail="Franchise sale record not found")
-    _save_store(db, data)
+    _save_store(db, data, x_client_id)
     return {"record": found, "data": _meta_lists(data)}
 
 
 @router.delete("/franchise-sale/{record_id}")
-def delete_franchise_sale(record_id: str, db: Session = Depends(get_db)):
-    data = _load_store(db)
+def delete_franchise_sale(
+    record_id: str,
+    db: Session = Depends(get_db),
+    x_client_id: Optional[str] = Header(default=None, alias="X-Client-Id"),
+):
+    data = _load_store(db, x_client_id)
     if not data:
         raise HTTPException(status_code=404, detail="No data loaded")
     before = len(data["franchise_sales"])
     data["franchise_sales"] = [r for r in data["franchise_sales"] if r.get("id") != record_id]
     if len(data["franchise_sales"]) == before:
         raise HTTPException(status_code=404, detail="Franchise sale record not found")
-    _save_store(db, data)
+    _save_store(db, data, x_client_id)
     return {"deleted": record_id, "data": _meta_lists(data)}
 
 
 @router.get("/export")
 def export_factory_franchise_excel(
     scope: str = Query("all", description="'factory', 'franchise', or 'all'"),
+    client_id: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
+    x_client_id: Optional[str] = Header(default=None, alias="X-Client-Id"),
 ):
-    data = _load_store(db)
+    data = _load_store(db, x_client_id or client_id)
     if not data:
         raise HTTPException(status_code=404, detail="No Factory & Franchise data loaded yet.")
 

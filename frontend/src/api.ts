@@ -3,6 +3,7 @@ import {
   ImportCommitRequest, ImportBatch, OutletDetail,
   DashboardSummary, CommitMapping, MasterMergedResponse
 } from './types';
+import { clientHeaders } from './utils/clientId';
 
 const API_BASE = '/api';
 
@@ -294,7 +295,9 @@ export interface FactoryFranchiseData {
 }
 
 export async function fetchFactoryFranchiseData(): Promise<FactoryFranchiseData> {
-  const res = await fetch(`${API_BASE}/factory-franchise/data`);
+  const res = await fetch(`${API_BASE}/factory-franchise/data`, {
+    headers: clientHeaders(),
+  });
   if (!res.ok) throw new Error('Failed to load Factory & Franchise data');
   return res.json();
 }
@@ -302,6 +305,7 @@ export async function fetchFactoryFranchiseData(): Promise<FactoryFranchiseData>
 export async function syncFactoryFranchiseData(forceRefresh = false): Promise<FactoryFranchiseData> {
   const res = await fetch(`${API_BASE}/factory-franchise/sync?force_refresh=${forceRefresh}`, {
     method: 'POST',
+    headers: clientHeaders(),
   });
   if (!res.ok) throw new Error('Failed to sync Factory & Franchise data');
   return res.json();
@@ -310,7 +314,7 @@ export async function syncFactoryFranchiseData(forceRefresh = false): Promise<Fa
 export async function addFactorySale(payload: Omit<FactorySaleRecord, 'id' | 'source'>): Promise<{ record: FactorySaleRecord; data: FactoryFranchiseData }> {
   const res = await fetch(`${API_BASE}/factory-franchise/factory-sale`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: clientHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error('Failed to add factory sale');
@@ -320,7 +324,7 @@ export async function addFactorySale(payload: Omit<FactorySaleRecord, 'id' | 'so
 export async function updateFactorySale(id: string, payload: Omit<FactorySaleRecord, 'id' | 'source'>): Promise<{ record: FactorySaleRecord; data: FactoryFranchiseData }> {
   const res = await fetch(`${API_BASE}/factory-franchise/factory-sale/${encodeURIComponent(id)}`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers: clientHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error('Failed to update factory sale');
@@ -330,6 +334,7 @@ export async function updateFactorySale(id: string, payload: Omit<FactorySaleRec
 export async function deleteFactorySale(id: string): Promise<{ deleted: string; data: FactoryFranchiseData }> {
   const res = await fetch(`${API_BASE}/factory-franchise/factory-sale/${encodeURIComponent(id)}`, {
     method: 'DELETE',
+    headers: clientHeaders(),
   });
   if (!res.ok) throw new Error('Failed to delete factory sale');
   return res.json();
@@ -338,7 +343,7 @@ export async function deleteFactorySale(id: string): Promise<{ deleted: string; 
 export async function addFranchiseSale(payload: Omit<FranchiseSaleRecord, 'id' | 'source'>): Promise<{ record: FranchiseSaleRecord; data: FactoryFranchiseData }> {
   const res = await fetch(`${API_BASE}/factory-franchise/franchise-sale`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: clientHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error('Failed to add franchise sale');
@@ -348,7 +353,7 @@ export async function addFranchiseSale(payload: Omit<FranchiseSaleRecord, 'id' |
 export async function updateFranchiseSale(id: string, payload: Omit<FranchiseSaleRecord, 'id' | 'source'>): Promise<{ record: FranchiseSaleRecord; data: FactoryFranchiseData }> {
   const res = await fetch(`${API_BASE}/factory-franchise/franchise-sale/${encodeURIComponent(id)}`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers: clientHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error('Failed to update franchise sale');
@@ -358,6 +363,7 @@ export async function updateFranchiseSale(id: string, payload: Omit<FranchiseSal
 export async function deleteFranchiseSale(id: string): Promise<{ deleted: string; data: FactoryFranchiseData }> {
   const res = await fetch(`${API_BASE}/factory-franchise/franchise-sale/${encodeURIComponent(id)}`, {
     method: 'DELETE',
+    headers: clientHeaders(),
   });
   if (!res.ok) throw new Error('Failed to delete franchise sale');
   return res.json();
@@ -374,7 +380,7 @@ export async function saveCustomRecipe(payload: {
 }): Promise<{ recipe: CustomRecipe; data: FactoryFranchiseData }> {
   const res = await fetch(`${API_BASE}/factory-franchise/recipe`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: clientHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error('Failed to save recipe');
@@ -384,6 +390,7 @@ export async function saveCustomRecipe(payload: {
 export async function deleteCustomRecipe(id: string): Promise<{ deleted: string; data: FactoryFranchiseData }> {
   const res = await fetch(`${API_BASE}/factory-franchise/recipe/${encodeURIComponent(id)}`, {
     method: 'DELETE',
+    headers: clientHeaders(),
   });
   if (!res.ok) throw new Error('Failed to delete recipe');
   return res.json();
@@ -392,7 +399,7 @@ export async function deleteCustomRecipe(id: string): Promise<{ deleted: string;
 export async function addFranchiseOutlet(payload: { franchise: string; outlet: string }): Promise<{ outlet: { franchise: string; outlet: string }; data: FactoryFranchiseData }> {
   const res = await fetch(`${API_BASE}/factory-franchise/outlet`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: clientHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error('Failed to add new outlet');
