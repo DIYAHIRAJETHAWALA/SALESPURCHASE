@@ -15,6 +15,7 @@ import {
   IndianRupee,
   Layers,
   ChefHat,
+  Info,
 } from 'lucide-react';
 import {
   CustomRecipe,
@@ -86,6 +87,9 @@ export const FactoryPage: React.FC = () => {
   const [syncing, setSyncing] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [activeTab, setActiveTab] = useState<FactoryTab>('by_mf');
+  const [selectedKpiInfo, setSelectedKpiInfo] = useState<
+    'rm_qty' | 'dispatch_val' | 'franchises' | 'materials' | null
+  >(null);
 
   // Filters
   const [selectedFranchise, setSelectedFranchise] = useState<string>('__ALL__');
@@ -555,44 +559,172 @@ export const FactoryPage: React.FC = () => {
         <>
           {/* KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setSelectedKpiInfo((v) => (v === 'rm_qty' ? null : 'rm_qty'))}
+              className={`text-left bg-white border rounded-2xl p-4 shadow-xs transition-all cursor-pointer hover:shadow-md ${
+                selectedKpiInfo === 'rm_qty' ? 'border-indigo-600 ring-2 ring-indigo-200' : 'border-slate-200'
+              }`}
+            >
               <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
                 <span>Raw Material Qty Sold</span>
-                <Package className="w-4 h-4 text-indigo-500" />
+                <span className="flex items-center gap-1.5">
+                  <Info className="w-3.5 h-3.5 text-slate-400" />
+                  <Package className="w-4 h-4 text-indigo-500" />
+                </span>
               </div>
               <div className="text-2xl font-bold text-slate-900 mt-1.5">{fmtNum(kpis.totalQty)}</div>
               <div className="text-xs text-slate-500 mt-0.5">
                 Packs: <span className="font-semibold text-slate-700">{fmtNum(kpis.totalPacks)}</span>
               </div>
-            </div>
+            </button>
 
-            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setSelectedKpiInfo((v) => (v === 'dispatch_val' ? null : 'dispatch_val'))}
+              className={`text-left bg-white border rounded-2xl p-4 shadow-xs transition-all cursor-pointer hover:shadow-md ${
+                selectedKpiInfo === 'dispatch_val' ? 'border-emerald-600 ring-2 ring-emerald-200' : 'border-slate-200'
+              }`}
+            >
               <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
                 <span>Factory Dispatch Value</span>
-                <IndianRupee className="w-4 h-4 text-emerald-500" />
+                <span className="flex items-center gap-1.5">
+                  <Info className="w-3.5 h-3.5 text-slate-400" />
+                  <IndianRupee className="w-4 h-4 text-emerald-500" />
+                </span>
               </div>
               <div className="text-2xl font-bold text-emerald-700 mt-1.5">{fmtCurr(kpis.totalAmt)}</div>
               <div className="text-xs text-slate-500 mt-0.5">Total billed to franchises</div>
-            </div>
+            </button>
 
-            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setSelectedKpiInfo((v) => (v === 'franchises' ? null : 'franchises'))}
+              className={`text-left bg-white border rounded-2xl p-4 shadow-xs transition-all cursor-pointer hover:shadow-md ${
+                selectedKpiInfo === 'franchises' ? 'border-blue-600 ring-2 ring-blue-200' : 'border-slate-200'
+              }`}
+            >
               <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
                 <span>Franchises Supplied</span>
-                <Store className="w-4 h-4 text-blue-500" />
+                <span className="flex items-center gap-1.5">
+                  <Info className="w-3.5 h-3.5 text-slate-400" />
+                  <Store className="w-4 h-4 text-blue-500" />
+                </span>
               </div>
               <div className="text-2xl font-bold text-slate-900 mt-1.5">{kpis.uniqueOutlets}</div>
               <div className="text-xs text-slate-500 mt-0.5">Active outlets receiving stock</div>
-            </div>
+            </button>
 
-            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setSelectedKpiInfo((v) => (v === 'materials' ? null : 'materials'))}
+              className={`text-left bg-white border rounded-2xl p-4 shadow-xs transition-all cursor-pointer hover:shadow-md ${
+                selectedKpiInfo === 'materials' ? 'border-amber-600 ring-2 ring-amber-200' : 'border-slate-200'
+              }`}
+            >
               <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
                 <span>Raw Materials</span>
-                <Layers className="w-4 h-4 text-amber-500" />
+                <span className="flex items-center gap-1.5">
+                  <Info className="w-3.5 h-3.5 text-slate-400" />
+                  <Layers className="w-4 h-4 text-amber-500" />
+                </span>
               </div>
               <div className="text-2xl font-bold text-slate-900 mt-1.5">{kpis.uniqueMaterials}</div>
               <div className="text-xs text-slate-500 mt-0.5">{filteredRecords.length} dispatch entries</div>
-            </div>
+            </button>
           </div>
+
+          {/* Side-View Description Drawer */}
+          {selectedKpiInfo && (() => {
+            const infoMap = {
+              rm_qty: {
+                title: 'Raw Material Qty Sold',
+                value: fmtNum(kpis.totalQty),
+                sub: `Packs: ${fmtNum(kpis.totalPacks)}`,
+                accent: 'text-indigo-700',
+                purpose: 'Shows total raw material units/pieces/weight dispatched by the Factory to the selected Franchise outlets.',
+                source: 'Calculated from the Purchase / Factory Dispatch Excel records uploaded in SP Difference plus any manual entries added on this page.',
+                formula: `Sum of Qty across ${filteredRecords.length} dispatch entries = ${fmtNum(kpis.totalQty)} (Packs: ${fmtNum(kpis.totalPacks)})`,
+              },
+              dispatch_val: {
+                title: 'Factory Dispatch Value',
+                value: fmtCurr(kpis.totalAmt),
+                sub: 'Total billed to franchises',
+                accent: 'text-emerald-700',
+                purpose: 'Shows the total rupee value of raw materials billed/dispatched by the Factory to Franchise outlets.',
+                source: 'Sum of the Amount (₹) column (Qty × Rate) across all matching Factory dispatch rows.',
+                formula: `Sum of Amount (₹) across ${filteredRecords.length} dispatch entries = ${fmtCurr(kpis.totalAmt)}`,
+              },
+              franchises: {
+                title: 'Franchises Supplied',
+                value: String(kpis.uniqueOutlets),
+                sub: 'Active outlets receiving stock',
+                accent: 'text-blue-700',
+                purpose: 'Shows how many distinct Franchise outlets received raw material stock in the current view/filter.',
+                source: 'Unique outlet names extracted from Factory dispatch records (grouped under their Master Franchise).',
+                formula: `Distinct outlets in ${filteredRecords.length} dispatch entries = ${kpis.uniqueOutlets}`,
+              },
+              materials: {
+                title: 'Raw Materials',
+                value: String(kpis.uniqueMaterials),
+                sub: `${filteredRecords.length} dispatch entries`,
+                accent: 'text-amber-700',
+                purpose: 'Shows the number of distinct raw material items (e.g. Burger Bun, Veg Tikki, Fries, Mayo, Coffee) supplied by the Factory.',
+                source: 'Unique raw material names from the uploaded Purchase / Dispatch Excel sheets and manual entries.',
+                formula: `Distinct raw materials across ${filteredRecords.length} entries = ${kpis.uniqueMaterials}`,
+              },
+            }[selectedKpiInfo];
+
+            return (
+              <div className="fixed inset-y-0 right-0 z-50 w-full max-w-sm bg-white border-l border-slate-200 shadow-2xl p-5 flex flex-col justify-between overflow-y-auto">
+                <div className="space-y-4">
+                  <div className="flex items-start justify-between border-b border-slate-200 pb-3">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Factory Metric Details</p>
+                      <h3 className="text-lg font-extrabold text-slate-900 mt-0.5">{infoMap.title}</h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedKpiInfo(null)}
+                      className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
+                      title="Close"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                    <p className="text-[11px] font-bold uppercase text-slate-400">Current Value</p>
+                    <p className={`text-2xl font-extrabold mt-1 ${infoMap.accent}`}>{infoMap.value}</p>
+                    <p className="text-xs text-slate-500 mt-1">{infoMap.sub}</p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-bold uppercase text-slate-500 mb-1">What it is for</p>
+                    <p className="text-sm text-slate-700 leading-relaxed">{infoMap.purpose}</p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-bold uppercase text-slate-500 mb-1">Where it comes from</p>
+                    <p className="text-sm text-slate-700 leading-relaxed">{infoMap.source}</p>
+                  </div>
+
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    <p className="text-[11px] font-bold uppercase text-slate-500 mb-1">Calculation</p>
+                    <p className="text-xs font-mono text-slate-800 break-words">{infoMap.formula}</p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedKpiInfo(null)}
+                  className="mt-6 w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            );
+          })()}
 
           {/* Filters + Tabs */}
           <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
