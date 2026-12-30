@@ -35,6 +35,7 @@ import { DEFAULT_RECIPE_BOM, findMatchingRecipe, RecipeBomItem } from '../utils/
 import { RecipeModal } from '../components/RecipeModal';
 import { getClientId, clientHeaders } from '../utils/clientId';
 import { useUploadedData } from '../context/UploadedDataContext';
+import { buildFactoryFranchiseFromDatasets, compactDatasetsForSync } from '../utils/clientFactoryFranchise';
 
 type FactoryTab = 'by_mf' | 'by_franchise' | 'by_material' | 'recipes' | 'entries';
 
@@ -135,16 +136,18 @@ export const FactoryPage: React.FC = () => {
           setDbRecipeBom(bomJson.recipes);
         }
         if (res.factory_sales.length === 0 && datasets.length > 0) {
+          // Immediately show data built from SP Difference uploads, and sync backend in background
+          setData(buildFactoryFranchiseFromDatasets(datasets, res));
           try {
             await fetch('/api/saved', {
               method: 'PUT',
               headers: clientHeaders({ 'Content-Type': 'application/json' }),
-              body: JSON.stringify({ datasets }),
+              body: JSON.stringify({ datasets: compactDatasetsForSync(datasets) }),
             });
             const synced = await syncFactoryFranchiseData(false);
-            setData(synced);
-            return;
+            if (synced.factory_sales.length > 0) setData(synced);
           } catch {}
+          return;
         }
         setData(res);
       })

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { RecipeBomItem } from '../utils/recipeBom';
 import { clientHeaders } from '../utils/clientId';
+import { compactDatasetsForSync } from '../utils/clientFactoryFranchise';
 
 const IDB_NAME = 'sppro_uploaded_store';
 const IDB_STORE = 'datasets';
@@ -155,7 +156,7 @@ export const UploadedDataProvider: React.FC<{ children: React.ReactNode }> = ({ 
           fetch('/api/saved', {
             method: 'PUT',
             headers: clientHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ datasets: merged }),
+            body: JSON.stringify({ datasets: compactDatasetsForSync(merged) }),
           })
             .then(() =>
               fetch('/api/factory-franchise/sync', {

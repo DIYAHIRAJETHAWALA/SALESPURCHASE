@@ -10,6 +10,7 @@ import { isCoreFoodItem, CORE_FOOD_CATEGORIES, FoodCategory, getFoodCategory } f
 import { fuzzyMatch } from '../utils/fuzzySearch';
 import { parseExcelFileClientSide } from '../utils/clientExcelParser';
 import { clientHeaders } from '../utils/clientId';
+import { compactDatasetsForSync } from '../utils/clientFactoryFranchise';
 import { RecipeModal } from '../components/RecipeModal';
 import { DEFAULT_RECIPE_BOM, findMatchingRecipe, RecipeBomItem } from '../utils/recipeBom';
 import {
@@ -400,7 +401,7 @@ export const CategoryUploadPage: React.FC = () => {
         await fetch('/api/saved', {
           method: 'PUT',
           headers: clientHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({ datasets: nextDatasets }),
+          body: JSON.stringify({ datasets: compactDatasetsForSync(nextDatasets) }),
         });
         await fetch('/api/factory-franchise/sync', {
           method: 'POST',
@@ -993,7 +994,7 @@ export const CategoryUploadPage: React.FC = () => {
                           await fetch('/api/saved', {
                             method: 'PUT',
                             headers: clientHeaders({ 'Content-Type': 'application/json' }),
-                            body: JSON.stringify({ datasets: next }),
+                            body: JSON.stringify({ datasets: compactDatasetsForSync(next) }),
                           });
                           await fetch('/api/factory-franchise/sync', {
                             method: 'POST',
