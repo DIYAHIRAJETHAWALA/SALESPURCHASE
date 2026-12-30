@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   Sun,
   Moon,
+  Download,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -25,6 +26,30 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => 
       return false;
     }
   });
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    const onInstalled = () => setInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    try {
+      await installPrompt.userChoice;
+    } catch {}
+    setInstallPrompt(null);
+  };
 
   useEffect(() => {
     const root = document.documentElement;
@@ -109,8 +134,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => 
         })}
       </nav>
 
-      {/* Black & White Light / Dark Mode Toggle */}
-      <div className="p-3 border-t border-black/15">
+      {/* Install App & Light / Dark Mode Toggle */}
+      <div className="p-3 border-t border-black/15 space-y-2">
+        {installPrompt && (
+          <button
+            type="button"
+            onClick={handleInstallApp}
+            className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-lg text-xs font-semibold bg-black text-white hover:bg-black/85 transition-colors cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            <span>Install App</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setDarkMode((v) => !v)}
