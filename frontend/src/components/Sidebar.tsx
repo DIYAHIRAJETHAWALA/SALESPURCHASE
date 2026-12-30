@@ -66,17 +66,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => 
   ];
 
   return (
-    <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col flex-shrink-0 min-h-screen select-none border-r border-slate-800">
+    <aside className="w-64 bg-white text-black flex flex-col flex-shrink-0 min-h-screen select-none border-r border-black/15">
       {/* Brand Header */}
-      <div className="p-5 border-b border-slate-800 flex items-center space-x-3">
-        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-blue-500/30">
+      <div className="p-5 border-b border-black/15 flex items-center space-x-3">
+        <div className="w-10 h-10 rounded-xl bg-black flex items-center justify-center text-white font-bold text-xl">
           SP
         </div>
         <div>
-          <h1 className="font-bold text-white text-base tracking-tight leading-none">
-            FRANCHISE<span className="text-blue-400">PRO</span>
+          <h1 className="font-bold text-black text-base tracking-tight leading-none">
+            FRANCHISE<span className="font-extrabold">PRO</span>
           </h1>
-          <p className="text-[11px] text-slate-400 mt-1 uppercase tracking-wider font-semibold">
+          <p className="text-[11px] text-black/60 mt-1 uppercase tracking-wider font-semibold">
             Sales & Purchase BI
           </p>
         </div>
@@ -84,7 +84,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => 
 
       {/* Navigation List */}
       <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto">
-        <div className="text-[10px] uppercase font-bold text-slate-400 px-3 pt-2 pb-2 tracking-wider">
+        <div className="text-[10px] uppercase font-bold text-black/60 px-3 pt-2 pb-2 tracking-wider">
           Workspace
         </div>
         {navItems.map((item) => {
@@ -96,16 +96,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => 
               onClick={() => onNavigate(item.id)}
               className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all ${
                 isActive
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                  : 'hover:bg-slate-800 text-slate-300 hover:text-white'
+                  ? 'bg-black text-white shadow-sm'
+                  : 'hover:bg-black/5 text-black'
               }`}
             >
               <div className="flex items-center space-x-3">
-                <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-black/70'}`} />
                 <span>{item.label}</span>
               </div>
               {item.highlight && !isActive && (
-                <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+                <span className="w-2 h-2 rounded-full bg-black"></span>
               )}
             </button>
           );
@@ -113,22 +113,22 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => 
       </nav>
 
       {/* Black & White Light / Dark Mode Toggle */}
-      <div className="p-3 border-t border-slate-800">
+      <div className="p-3 border-t border-black/15">
         <button
           type="button"
           onClick={() => setDarkMode((v) => !v)}
           title="Press D to toggle Light / Dark mode"
-          className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors cursor-pointer"
+          className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-semibold bg-black/5 hover:bg-black/10 text-black border border-black/15 transition-colors cursor-pointer"
         >
           <span className="flex items-center gap-2.5">
             {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             <span>{darkMode ? 'Light Mode' : 'Dark Mode'}</span>
           </span>
           <span className="flex items-center gap-1.5">
-            <kbd className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] font-bold">
+            <kbd className="px-1.5 py-0.5 rounded bg-white text-black border border-black/20 text-[10px] font-bold">
               D
             </kbd>
-            <span className="px-2 py-0.5 rounded bg-slate-900 text-[10px] uppercase">
+            <span className="px-2 py-0.5 rounded bg-white text-black border border-black/20 text-[10px] uppercase">
               {darkMode ? 'Dark' : 'Light'}
             </span>
           </span>
