@@ -16,7 +16,7 @@ import { ImportHistoryPage } from './pages/ImportHistoryPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 export function App() {
-  const [currentPage, setCurrentPage] = useState<string>('factory_page');
+  const [currentPage, setCurrentPage] = useState<string>('category_upload');
   const [selectedOutletId, setSelectedOutletId] = useState<number | null>(null);
 
   const handleNavigate = (page: string, params?: any) => {
