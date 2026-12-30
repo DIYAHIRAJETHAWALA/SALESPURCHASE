@@ -26,6 +26,7 @@ import {
   X,
   History,
   Trash2,
+  Info,
 } from 'lucide-react';
 
 const isJunkItemName = (name: string): boolean => {
@@ -111,6 +112,9 @@ export const CategoryUploadPage: React.FC = () => {
   const [selectedFoodCategory, setSelectedFoodCategory] = useState<'__ALL__' | FoodCategory>('__ALL__');
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [selectedKpiInfo, setSelectedKpiInfo] = useState<
+    'sales_qty' | 'sales_amt' | 'purch_qty' | 'purch_amt' | 'qty_diff' | 'amt_diff' | 'rm_pct' | null
+  >(null);
   const [modalRecipe, setModalRecipe] = useState<{
     recipe: RecipeBomItem | null;
     clickedItemName: string;
@@ -1322,51 +1326,254 @@ export const CategoryUploadPage: React.FC = () => {
 
           {/* Merged Totals KPI Strip */}
           {selectedOutlet === '__ALL__' && activeData.outlets.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[11px] font-bold uppercase text-slate-400">Total Sales Qty</p>
-                <p className="text-xl font-extrabold text-emerald-700 mt-1">{formatNum(mergedTotals.salesQty)}</p>
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSelectedKpiInfo((v) => (v === 'sales_qty' ? null : 'sales_qty'))}
+                  className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
+                    selectedKpiInfo === 'sales_qty' ? 'border-emerald-600 ring-2 ring-emerald-200' : 'border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="text-[11px] font-bold uppercase text-slate-400">Total Sales Qty</p>
+                    <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  </div>
+                  <p className="text-xl font-extrabold text-emerald-700 mt-1">{formatNum(mergedTotals.salesQty)}</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedKpiInfo((v) => (v === 'sales_amt' ? null : 'sales_amt'))}
+                  className={`text-left bg-emerald-50/70 border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
+                    selectedKpiInfo === 'sales_amt' ? 'border-emerald-600 ring-2 ring-emerald-200' : 'border-emerald-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="text-[11px] font-bold uppercase text-emerald-700">Sales Amount (₹)</p>
+                    <Info className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  </div>
+                  <p className="text-xl font-extrabold text-emerald-900 mt-1">
+                    ₹{mergedTotals.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedKpiInfo((v) => (v === 'purch_qty' ? null : 'purch_qty'))}
+                  className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
+                    selectedKpiInfo === 'purch_qty' ? 'border-amber-600 ring-2 ring-amber-200' : 'border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="text-[11px] font-bold uppercase text-slate-400">Total Purchase Qty</p>
+                    <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  </div>
+                  <p className="text-xl font-extrabold text-amber-700 mt-1">{formatNum(mergedTotals.purchQty)}</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedKpiInfo((v) => (v === 'purch_amt' ? null : 'purch_amt'))}
+                  className={`text-left bg-amber-50/70 border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
+                    selectedKpiInfo === 'purch_amt' ? 'border-amber-600 ring-2 ring-amber-200' : 'border-amber-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="text-[11px] font-bold uppercase text-amber-700">Purchase Amount (₹)</p>
+                    <Info className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  </div>
+                  <p className="text-xl font-extrabold text-amber-900 mt-1">
+                    ₹{mergedTotals.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedKpiInfo((v) => (v === 'qty_diff' ? null : 'qty_diff'))}
+                  className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
+                    selectedKpiInfo === 'qty_diff' ? 'border-rose-600 ring-2 ring-rose-200' : 'border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="text-[11px] font-bold uppercase text-slate-400">Qty Diff (P − S)</p>
+                    <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  </div>
+                  <p className={`text-xl font-extrabold mt-1 ${(mergedTotals.purchQty - mergedTotals.salesQty) >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                    {(mergedTotals.purchQty - mergedTotals.salesQty) > 0 ? '+' : ''}{formatNum(mergedTotals.purchQty - mergedTotals.salesQty)}
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedKpiInfo((v) => (v === 'amt_diff' ? null : 'amt_diff'))}
+                  className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
+                    selectedKpiInfo === 'amt_diff' ? 'border-emerald-600 ring-2 ring-emerald-200' : 'border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="text-[11px] font-bold uppercase text-slate-400">Amt Diff (S − P)</p>
+                    <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  </div>
+                  {(() => {
+                    const amtDiff = mergedTotals.salesAmt - mergedTotals.purchAmt;
+                    return (
+                      <p className={`text-xl font-extrabold mt-1 ${amtDiff >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                        {amtDiff > 0 ? '+' : ''}₹{amtDiff.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                      </p>
+                    );
+                  })()}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedKpiInfo((v) => (v === 'rm_pct' ? null : 'rm_pct'))}
+                  className={`text-left bg-blue-50/80 border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
+                    selectedKpiInfo === 'rm_pct' ? 'border-blue-600 ring-2 ring-blue-200' : 'border-blue-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="text-[11px] font-bold uppercase text-blue-700">RM % (Purch/Sales)</p>
+                    <Info className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  </div>
+                  <p className="text-xl font-extrabold text-blue-900 mt-1">
+                    {mergedTotals.salesAmt > 0 ? `${((mergedTotals.purchAmt * 100) / mergedTotals.salesAmt).toFixed(2)}%` : 'N/A'}
+                  </p>
+                </button>
               </div>
-              <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[11px] font-bold uppercase text-emerald-700">Sales Amount (₹)</p>
-                <p className="text-xl font-extrabold text-emerald-900 mt-1">
-                  ₹{mergedTotals.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                </p>
-              </div>
-              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[11px] font-bold uppercase text-slate-400">Total Purchase Qty</p>
-                <p className="text-xl font-extrabold text-amber-700 mt-1">{formatNum(mergedTotals.purchQty)}</p>
-              </div>
-              <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[11px] font-bold uppercase text-amber-700">Purchase Amount (₹)</p>
-                <p className="text-xl font-extrabold text-amber-900 mt-1">
-                  ₹{mergedTotals.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                </p>
-              </div>
-              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[11px] font-bold uppercase text-slate-400">Qty Diff (P − S)</p>
-                <p className={`text-xl font-extrabold mt-1 ${(mergedTotals.purchQty - mergedTotals.salesQty) >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
-                  {(mergedTotals.purchQty - mergedTotals.salesQty) > 0 ? '+' : ''}{formatNum(mergedTotals.purchQty - mergedTotals.salesQty)}
-                </p>
-              </div>
-              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[11px] font-bold uppercase text-slate-400">Amt Diff (S − P)</p>
-                {(() => {
-                  const amtDiff = mergedTotals.salesAmt - mergedTotals.purchAmt;
-                  return (
-                    <p className={`text-xl font-extrabold mt-1 ${amtDiff >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
-                      {amtDiff > 0 ? '+' : ''}₹{amtDiff.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                    </p>
-                  );
-                })()}
-              </div>
-              <div className="bg-blue-50/80 border border-blue-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[11px] font-bold uppercase text-blue-700">RM % (Purch/Sales)</p>
-                <p className="text-xl font-extrabold text-blue-900 mt-1">
-                  {mergedTotals.salesAmt > 0 ? `${((mergedTotals.purchAmt * 100) / mergedTotals.salesAmt).toFixed(2)}%` : 'N/A'}
-                </p>
-              </div>
-            </div>
+
+              {/* Side-View Description Drawer */}
+              {selectedKpiInfo && (() => {
+                const qtyDiff = mergedTotals.purchQty - mergedTotals.salesQty;
+                const amtDiff = mergedTotals.salesAmt - mergedTotals.purchAmt;
+                const rmPct = mergedTotals.salesAmt > 0 ? `${((mergedTotals.purchAmt * 100) / mergedTotals.salesAmt).toFixed(2)}%` : 'N/A';
+                const salesFiles = datasets.filter((d) => d.category === 'sales').map((d) => d.filename);
+                const purchFiles = datasets.filter((d) => d.category === 'purchase').map((d) => d.filename);
+
+                const infoMap = {
+                  sales_qty: {
+                    title: 'Total Sales Qty',
+                    value: formatNum(mergedTotals.salesQty),
+                    accent: 'text-emerald-700',
+                    purpose: 'Shows the total quantity of food and menu items sold across all outlets.',
+                    source: 'Sum of the Qty / Quantity column across all outlet rows in the uploaded Sales Excel/CSV report(s).',
+                    formula: `Sum of Sales Qty across ${activeData.outlets.length} outlets = ${formatNum(mergedTotals.salesQty)}`,
+                    files: salesFiles,
+                  },
+                  sales_amt: {
+                    title: 'Sales Amount (₹)',
+                    value: `₹${mergedTotals.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
+                    accent: 'text-emerald-900',
+                    purpose: 'Shows the total gross food sales revenue earned across all outlets.',
+                    source: 'Sum of the Amount / Total (₹) column across all outlet rows in the uploaded Sales Excel/CSV report(s).',
+                    formula: `Sum of Sales Amount across ${activeData.outlets.length} outlets = ₹${mergedTotals.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
+                    files: salesFiles,
+                  },
+                  purch_qty: {
+                    title: 'Total Purchase Qty',
+                    value: formatNum(mergedTotals.purchQty),
+                    accent: 'text-amber-700',
+                    purpose: 'Shows the total raw material units/pieces/packs purchased by outlets from the Factory.',
+                    source: 'Sum of Purchase Qty × Pack Multiplier (for packed items like Buns, Tikki, Sachets, etc.) from the uploaded Purchase Excel report(s).',
+                    formula: `Sum of Purchase Qty across ${activeData.outlets.length} outlets = ${formatNum(mergedTotals.purchQty)}`,
+                    files: purchFiles,
+                  },
+                  purch_amt: {
+                    title: 'Purchase Amount (₹)',
+                    value: `₹${mergedTotals.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
+                    accent: 'text-amber-900',
+                    purpose: 'Shows the total raw material purchase cost billed across all outlets.',
+                    source: 'Sum of Qty × Price (Total ₹) across all outlets in the uploaded Purchase Excel report(s).',
+                    formula: `Sum of Purchase Amount across ${activeData.outlets.length} outlets = ₹${mergedTotals.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
+                    files: purchFiles,
+                  },
+                  qty_diff: {
+                    title: 'Qty Diff (P − S)',
+                    value: `${qtyDiff > 0 ? '+' : ''}${formatNum(qtyDiff)}`,
+                    accent: qtyDiff >= 0 ? 'text-emerald-700' : 'text-rose-700',
+                    purpose: 'Compares Total Purchase Qty against Total Sales Qty. Positive (+) means more units purchased than sold; negative (−) means more units sold than purchased.',
+                    source: 'Calculated directly from Total Purchase Qty minus Total Sales Qty.',
+                    formula: `${formatNum(mergedTotals.purchQty)} − ${formatNum(mergedTotals.salesQty)} = ${qtyDiff > 0 ? '+' : ''}${formatNum(qtyDiff)}`,
+                    files: [...purchFiles, ...salesFiles],
+                  },
+                  amt_diff: {
+                    title: 'Amt Diff (S − P)',
+                    value: `${amtDiff > 0 ? '+' : ''}₹${amtDiff.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
+                    accent: amtDiff >= 0 ? 'text-emerald-700' : 'text-rose-700',
+                    purpose: 'Shows the net rupee margin between Total Sales Revenue and Total Raw Material Purchase Cost.',
+                    source: 'Calculated directly from Sales Amount (₹) minus Purchase Amount (₹).',
+                    formula: `₹${mergedTotals.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })} − ₹${mergedTotals.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })} = ${amtDiff > 0 ? '+' : ''}₹${amtDiff.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
+                    files: [...salesFiles, ...purchFiles],
+                  },
+                  rm_pct: {
+                    title: 'RM % (Purch/Sales)',
+                    value: rmPct,
+                    accent: 'text-blue-900',
+                    purpose: 'Raw Material Cost Percentage — shows how much of every ₹100 in Sales goes toward Raw Material Purchases.',
+                    source: 'Calculated from Purchase Amount (₹) divided by Sales Amount (₹) multiplied by 100.',
+                    formula: `(₹${mergedTotals.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })} ÷ ₹${mergedTotals.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}) × 100 = ${rmPct}`,
+                    files: [...purchFiles, ...salesFiles],
+                  },
+                }[selectedKpiInfo];
+
+                return (
+                  <div className="fixed inset-y-0 right-0 z-50 w-full max-w-sm bg-white border-l border-slate-200 shadow-2xl p-5 flex flex-col justify-between overflow-y-auto">
+                    <div className="space-y-4">
+                      <div className="flex items-start justify-between border-b border-slate-200 pb-3">
+                        <div>
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Metric Details</p>
+                          <h3 className="text-lg font-extrabold text-slate-900 mt-0.5">{infoMap.title}</h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedKpiInfo(null)}
+                          className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
+                          title="Close"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                        <p className="text-[11px] font-bold uppercase text-slate-400">Current Value</p>
+                        <p className={`text-2xl font-extrabold mt-1 ${infoMap.accent}`}>{infoMap.value}</p>
+                      </div>
+
+                      <div>
+                        <p className="text-xs font-bold uppercase text-slate-500 mb-1">What it is for</p>
+                        <p className="text-sm text-slate-700 leading-relaxed">{infoMap.purpose}</p>
+                      </div>
+
+                      <div>
+                        <p className="text-xs font-bold uppercase text-slate-500 mb-1">Where it comes from</p>
+                        <p className="text-sm text-slate-700 leading-relaxed">{infoMap.source}</p>
+                      </div>
+
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                        <p className="text-[11px] font-bold uppercase text-slate-500 mb-1">Calculation</p>
+                        <p className="text-xs font-mono text-slate-800 break-words">{infoMap.formula}</p>
+                      </div>
+
+                      {infoMap.files.length > 0 && (
+                        <div>
+                          <p className="text-xs font-bold uppercase text-slate-500 mb-1.5">Source File(s)</p>
+                          <ul className="space-y-1">
+                            {infoMap.files.map((f, idx) => (
+                              <li key={idx} className="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 flex items-center gap-2">
+                                <FileSpreadsheet className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                                <span className="truncate">{f}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedKpiInfo(null)}
+                      className="mt-6 w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+                );
+              })()}
+            </>
           )}
 
           {/* All Outlets Table (Detailed with Item Name, or Combined Summary) */}
