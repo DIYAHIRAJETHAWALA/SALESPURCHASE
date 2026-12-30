@@ -4,12 +4,11 @@
 
 @layer base {
   html {
-    filter: grayscale(100%) contrast(118%);
     background-color: #ffffff;
   }
 
   html.dark-bw {
-    filter: grayscale(100%) invert(1) contrast(122%);
+    filter: invert(1) hue-rotate(180deg);
     background-color: #000000;
   }
 
