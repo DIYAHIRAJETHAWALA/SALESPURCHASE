@@ -1443,79 +1443,117 @@ export const CategoryUploadPage: React.FC = () => {
                 const rmPct = mergedTotals.salesAmt > 0 ? `${((mergedTotals.purchAmt * 100) / mergedTotals.salesAmt).toFixed(2)}%` : 'N/A';
                 const salesFiles = datasets.filter((d) => d.category === 'sales').map((d) => d.filename);
                 const purchFiles = datasets.filter((d) => d.category === 'purchase').map((d) => d.filename);
+                const catLabel = selectedFoodCategory === '__ALL__' ? 'All Categories' : selectedFoodCategory;
+
+                const salesAgg = new Map<string, { name: string; qty: number; amt: number }>();
+                const purchAgg = new Map<string, { name: string; qty: number; amt: number }>();
+                for (const o of activeData.outlets) {
+                  for (const it of o.items) {
+                    if (it.sales_qty > 0 || (it.sales_amount || 0) > 0) {
+                      const prev = salesAgg.get(it.name) || { name: it.name, qty: 0, amt: 0 };
+                      prev.qty += it.sales_qty;
+                      prev.amt += it.sales_amount || 0;
+                      salesAgg.set(it.name, prev);
+                    }
+                    if (it.purchase_units > 0 || (it.purchase_amount || 0) > 0) {
+                      const prev = purchAgg.get(it.name) || { name: it.name, qty: 0, amt: 0 };
+                      prev.qty += it.purchase_units;
+                      prev.amt += it.purchase_amount || 0;
+                      purchAgg.set(it.name, prev);
+                    }
+                  }
+                }
+                const salesItems = Array.from(salesAgg.values()).sort((a, b) => b.amt - a.amt || b.qty - a.qty);
+                const purchItems = Array.from(purchAgg.values()).sort((a, b) => b.amt - a.amt || b.qty - a.qty);
 
                 const infoMap = {
                   sales_qty: {
                     title: 'Total Sales Qty',
                     value: formatNum(mergedTotals.salesQty),
                     accent: 'text-emerald-700',
-                    purpose: 'Shows the total quantity of food and menu items sold across all outlets.',
-                    source: 'Sum of the Qty / Quantity column across all outlet rows in the uploaded Sales Excel/CSV report(s).',
-                    formula: `Sum of Sales Qty across ${activeData.outlets.length} outlets = ${formatNum(mergedTotals.salesQty)}`,
+                    purpose: `Shows the total quantity of ${catLabel} food items sold across all ${activeData.outlets.length} outlets.`,
+                    source: `Sum of the Qty / Quantity column for ${catLabel} items across all outlet rows in the uploaded Sales Excel/CSV report(s).`,
+                    formula: `Sum of ${catLabel} Sales Qty across ${activeData.outlets.length} outlets = ${formatNum(mergedTotals.salesQty)}`,
                     files: salesFiles,
+                    showSales: true,
+                    showPurch: false,
                   },
                   sales_amt: {
                     title: 'Sales Amount (₹)',
                     value: `₹${mergedTotals.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
                     accent: 'text-emerald-900',
-                    purpose: 'Shows the total gross food sales revenue earned across all outlets.',
-                    source: 'Sum of the Amount / Total (₹) column across all outlet rows in the uploaded Sales Excel/CSV report(s).',
-                    formula: `Sum of Sales Amount across ${activeData.outlets.length} outlets = ₹${mergedTotals.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
+                    purpose: `Shows the total gross ${catLabel} sales revenue earned across all ${activeData.outlets.length} outlets.`,
+                    source: `Sum of the Amount / Total (₹) column for ${catLabel} items across all outlet rows in the uploaded Sales Excel/CSV report(s).`,
+                    formula: `Sum of ${catLabel} Sales Amount across ${activeData.outlets.length} outlets = ₹${mergedTotals.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
                     files: salesFiles,
+                    showSales: true,
+                    showPurch: false,
                   },
                   purch_qty: {
                     title: 'Total Purchase Qty',
                     value: formatNum(mergedTotals.purchQty),
                     accent: 'text-amber-700',
-                    purpose: 'Shows the total raw material units/pieces/packs purchased by outlets from the Factory.',
-                    source: 'Sum of Purchase Qty × Pack Multiplier (for packed items like Buns, Tikki, Sachets, etc.) from the uploaded Purchase Excel report(s).',
-                    formula: `Sum of Purchase Qty across ${activeData.outlets.length} outlets = ${formatNum(mergedTotals.purchQty)}`,
+                    purpose: `Shows the total ${catLabel} raw material units/pieces/packs purchased by outlets from the Factory.`,
+                    source: `Sum of Purchase Qty × Pack Multiplier for ${catLabel} raw materials from the uploaded Purchase Excel report(s).`,
+                    formula: `Sum of ${catLabel} Purchase Qty across ${activeData.outlets.length} outlets = ${formatNum(mergedTotals.purchQty)}`,
                     files: purchFiles,
+                    showSales: false,
+                    showPurch: true,
                   },
                   purch_amt: {
                     title: 'Purchase Amount (₹)',
                     value: `₹${mergedTotals.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
                     accent: 'text-amber-900',
-                    purpose: 'Shows the total raw material purchase cost billed across all outlets.',
-                    source: 'Sum of Qty × Price (Total ₹) across all outlets in the uploaded Purchase Excel report(s).',
-                    formula: `Sum of Purchase Amount across ${activeData.outlets.length} outlets = ₹${mergedTotals.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
+                    purpose: `Shows the total ${catLabel} raw material purchase cost billed across all ${activeData.outlets.length} outlets.`,
+                    source: `Sum of Qty × Price (Total ₹) for ${catLabel} raw materials in the uploaded Purchase Excel report(s).`,
+                    formula: `Sum of ${catLabel} Purchase Amount across ${activeData.outlets.length} outlets = ₹${mergedTotals.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
                     files: purchFiles,
+                    showSales: false,
+                    showPurch: true,
                   },
                   qty_diff: {
                     title: 'Qty Diff (P − S)',
                     value: `${qtyDiff > 0 ? '+' : ''}${formatNum(qtyDiff)}`,
                     accent: qtyDiff >= 0 ? 'text-emerald-700' : 'text-rose-700',
-                    purpose: 'Compares Total Purchase Qty against Total Sales Qty. Positive (+) means more units purchased than sold; negative (−) means more units sold than purchased.',
+                    purpose: `Compares ${catLabel} Total Purchase Qty against Total Sales Qty across all ${activeData.outlets.length} outlets.`,
                     source: 'Calculated directly from Total Purchase Qty minus Total Sales Qty.',
                     formula: `${formatNum(mergedTotals.purchQty)} − ${formatNum(mergedTotals.salesQty)} = ${qtyDiff > 0 ? '+' : ''}${formatNum(qtyDiff)}`,
                     files: [...purchFiles, ...salesFiles],
+                    showSales: true,
+                    showPurch: true,
                   },
                   amt_diff: {
                     title: 'Amt Diff (S − P)',
                     value: `${amtDiff > 0 ? '+' : ''}₹${amtDiff.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
                     accent: amtDiff >= 0 ? 'text-emerald-700' : 'text-rose-700',
-                    purpose: 'Shows the net rupee margin between Total Sales Revenue and Total Raw Material Purchase Cost.',
+                    purpose: `Shows the net rupee margin for ${catLabel} between Sales Revenue and Raw Material Purchase Cost.`,
                     source: 'Calculated directly from Sales Amount (₹) minus Purchase Amount (₹).',
                     formula: `₹${mergedTotals.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })} − ₹${mergedTotals.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })} = ${amtDiff > 0 ? '+' : ''}₹${amtDiff.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
                     files: [...salesFiles, ...purchFiles],
+                    showSales: true,
+                    showPurch: true,
                   },
                   rm_pct: {
                     title: 'RM % (Purch/Sales)',
                     value: rmPct,
                     accent: 'text-blue-900',
-                    purpose: 'Raw Material Cost Percentage — shows how much of every ₹100 in Sales goes toward Raw Material Purchases.',
+                    purpose: `Raw Material Cost Percentage for ${catLabel} — shows how much of every ₹100 in Sales goes toward Raw Material Purchases.`,
                     source: 'Calculated from Purchase Amount (₹) divided by Sales Amount (₹) multiplied by 100.',
                     formula: `(₹${mergedTotals.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })} ÷ ₹${mergedTotals.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}) × 100 = ${rmPct}`,
                     files: [...purchFiles, ...salesFiles],
+                    showSales: true,
+                    showPurch: true,
                   },
                 }[selectedKpiInfo];
 
                 return (
-                  <div className="fixed inset-y-0 right-0 z-50 w-full max-w-sm bg-white border-l border-slate-200 shadow-2xl p-5 flex flex-col justify-between overflow-y-auto">
+                  <div className="fixed inset-y-0 right-0 z-50 w-full max-w-md bg-white border-l border-slate-200 shadow-2xl p-5 flex flex-col justify-between overflow-y-auto">
                     <div className="space-y-4">
                       <div className="flex items-start justify-between border-b border-slate-200 pb-3">
                         <div>
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Metric Details</p>
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            {catLabel} • All Outlets ({activeData.outlets.length})
+                          </p>
                           <h3 className="text-lg font-extrabold text-slate-900 mt-0.5">{infoMap.title}</h3>
                         </div>
                         <button
@@ -1533,6 +1571,35 @@ export const CategoryUploadPage: React.FC = () => {
                         <p className={`text-2xl font-extrabold mt-1 ${infoMap.accent}`}>{infoMap.value}</p>
                       </div>
 
+                      <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 border border-slate-200 rounded-xl p-3">
+                        <div>
+                          <span className="text-slate-500 block">Sales Qty / Amt</span>
+                          <span className="font-bold text-emerald-700">{formatNum(mergedTotals.salesQty)}</span>
+                          <span className="text-slate-400"> • </span>
+                          <span className="font-bold text-emerald-900">₹{mergedTotals.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block">Purch Qty / Amt</span>
+                          <span className="font-bold text-amber-700">{formatNum(mergedTotals.purchQty)}</span>
+                          <span className="text-slate-400"> • </span>
+                          <span className="font-bold text-amber-900">₹{mergedTotals.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block">Qty Diff (P − S)</span>
+                          <span className={`font-bold ${qtyDiff >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                            {qtyDiff > 0 ? '+' : ''}{formatNum(qtyDiff)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block">Amt Diff / RM %</span>
+                          <span className={`font-bold ${amtDiff >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                            {amtDiff > 0 ? '+' : ''}₹{amtDiff.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                          </span>
+                          <span className="text-slate-400"> • </span>
+                          <span className="font-bold text-blue-700">{rmPct}</span>
+                        </div>
+                      </div>
+
                       <div>
                         <p className="text-xs font-bold uppercase text-slate-500 mb-1">What it is for</p>
                         <p className="text-sm text-slate-700 leading-relaxed">{infoMap.purpose}</p>
@@ -1547,6 +1614,50 @@ export const CategoryUploadPage: React.FC = () => {
                         <p className="text-[11px] font-bold uppercase text-slate-500 mb-1">Calculation</p>
                         <p className="text-xs font-mono text-slate-800 break-words">{infoMap.formula}</p>
                       </div>
+
+                      {infoMap.showSales && salesItems.length > 0 && (
+                        <div>
+                          <p className="text-xs font-bold uppercase text-emerald-700 mb-1.5">
+                            Individual Sales Items ({salesItems.length})
+                          </p>
+                          <div className="max-h-48 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
+                            {salesItems.map((it) => (
+                              <div key={it.name} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                                <span className="font-medium text-slate-800 truncate">{it.name}</span>
+                                <span className="shrink-0 font-mono text-right">
+                                  <span className="font-bold text-emerald-700">{formatNum(it.qty)}</span>
+                                  <span className="text-slate-400"> • </span>
+                                  <span className="font-semibold text-slate-900">
+                                    ₹{it.amt.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                                  </span>
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {infoMap.showPurch && purchItems.length > 0 && (
+                        <div>
+                          <p className="text-xs font-bold uppercase text-amber-700 mb-1.5">
+                            Individual Purchase Raw Materials ({purchItems.length})
+                          </p>
+                          <div className="max-h-48 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
+                            {purchItems.map((it) => (
+                              <div key={it.name} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                                <span className="font-medium text-slate-800 truncate">{it.name}</span>
+                                <span className="shrink-0 font-mono text-right">
+                                  <span className="font-bold text-amber-700">{formatNum(it.qty)}</span>
+                                  <span className="text-slate-400"> • </span>
+                                  <span className="font-semibold text-slate-900">
+                                    ₹{it.amt.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                                  </span>
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                       {infoMap.files.length > 0 && (
                         <div>
@@ -2161,85 +2272,108 @@ export const CategoryUploadPage: React.FC = () => {
                 const sQty = activeOutletData.summary.total_sales_qty;
                 const pQty = activeOutletData.summary.purchase_units;
                 const diff = pQty - sQty;
+                const amtDiff = amts.salesAmt - amts.purchAmt;
                 const rmPct = amts.salesAmt > 0 ? `${((amts.purchAmt * 100) / amts.salesAmt).toFixed(2)}%` : 'N/A';
-                const scopeLabel = selectedFoodCategory !== '__ALL__'
-                  ? `${activeOutletData.outlet} • ${selectedFoodCategory}`
-                  : activeOutletData.outlet;
+                const catLabel = selectedFoodCategory === '__ALL__' ? 'All Categories' : selectedFoodCategory;
+                const scopeLabel = `${activeOutletData.outlet} • ${catLabel}`;
                 const salesFiles = datasets.filter((d) => d.category === 'sales').map((d) => d.filename);
                 const purchFiles = datasets.filter((d) => d.category === 'purchase').map((d) => d.filename);
+
+                const salesItems = activeOutletData.items
+                  .filter((it) => it.sales_qty > 0 || (it.sales_amount || 0) > 0)
+                  .map((it) => ({ name: it.name, qty: it.sales_qty, amt: it.sales_amount || 0 }))
+                  .sort((a, b) => b.amt - a.amt || b.qty - a.qty);
+                const purchItems = activeOutletData.items
+                  .filter((it) => it.purchase_units > 0 || (it.purchase_amount || 0) > 0)
+                  .map((it) => ({ name: it.name, qty: it.purchase_units, amt: it.purchase_amount || 0 }))
+                  .sort((a, b) => b.amt - a.amt || b.qty - a.qty);
 
                 const infoMap = {
                   sales_qty: {
                     title: 'Total Sales Qty',
                     value: sQty > 0 ? formatNum(sQty) : '0',
                     accent: 'text-emerald-700',
-                    purpose: 'Total food items sold for this outlet' + (selectedFoodCategory !== '__ALL__' ? ` in ${selectedFoodCategory}` : '') + '.',
-                    source: 'Sum of Qty / Quantity rows for this outlet from the uploaded Sales Excel/CSV report(s).',
-                    formula: `Outlet Sales Qty = ${formatNum(sQty)}`,
+                    purpose: `Total ${catLabel} food items sold for this outlet.`,
+                    source: `Sum of Qty / Quantity rows for ${catLabel} in this outlet from the uploaded Sales Excel/CSV report(s).`,
+                    formula: `${catLabel} Sales Qty = ${formatNum(sQty)}`,
                     files: salesFiles,
+                    showSales: true,
+                    showPurch: false,
                   },
                   sales_amt: {
                     title: 'Sales Amount (₹)',
                     value: formatAmt(amts.salesAmt),
                     accent: 'text-emerald-900',
-                    purpose: 'Total gross food sales revenue earned by this outlet.',
-                    source: 'Sum of Amount / Total (₹) rows for this outlet from the uploaded Sales Excel/CSV report(s).',
-                    formula: `Outlet Sales Amount = ${formatAmt(amts.salesAmt)}`,
+                    purpose: `Total gross ${catLabel} food sales revenue earned by this outlet.`,
+                    source: `Sum of Amount / Total (₹) rows for ${catLabel} in this outlet from the uploaded Sales Excel/CSV report(s).`,
+                    formula: `${catLabel} Sales Amount = ${formatAmt(amts.salesAmt)}`,
                     files: salesFiles,
+                    showSales: true,
+                    showPurch: false,
                   },
                   purch_qty: {
                     title: 'Total Purchase Qty',
                     value: pQty > 0 ? formatNum(pQty) : '0',
                     accent: 'text-orange-700',
-                    purpose: 'Total raw material units/pieces/packs purchased by this outlet from the Factory.',
-                    source: 'Sum of Purchase Qty × Pack Multiplier for this outlet from the uploaded Purchase Excel report(s).',
-                    formula: `Outlet Purchase Qty = ${formatNum(pQty)}`,
+                    purpose: `Total ${catLabel} raw material units/pieces/packs purchased by this outlet from the Factory.`,
+                    source: `Sum of Purchase Qty × Pack Multiplier for ${catLabel} in this outlet from the uploaded Purchase Excel report(s).`,
+                    formula: `${catLabel} Purchase Qty = ${formatNum(pQty)}`,
                     files: purchFiles,
+                    showSales: false,
+                    showPurch: true,
                   },
                   purch_amt: {
                     title: 'Purchase Amount (₹)',
                     value: formatAmt(amts.purchAmt),
                     accent: 'text-amber-900',
-                    purpose: 'Total raw material purchase cost billed to this outlet.',
-                    source: 'Sum of Qty × Price (Total ₹) for this outlet from the uploaded Purchase Excel report(s).',
-                    formula: `Outlet Purchase Amount = ${formatAmt(amts.purchAmt)}`,
+                    purpose: `Total ${catLabel} raw material purchase cost billed to this outlet.`,
+                    source: `Sum of Qty × Price (Total ₹) for ${catLabel} in this outlet from the uploaded Purchase Excel report(s).`,
+                    formula: `${catLabel} Purchase Amount = ${formatAmt(amts.purchAmt)}`,
                     files: purchFiles,
+                    showSales: false,
+                    showPurch: true,
                   },
                   qty_diff: {
                     title: 'Diff (Purch − Sales)',
                     value: diff > 0 ? `+${formatNum(diff)}` : formatNum(diff),
                     accent: diff >= 0 ? 'text-emerald-700' : 'text-red-600',
-                    purpose: 'Difference between Purchase Qty and Sales Qty for this outlet (+ means excess purchased; − means more sold than purchased).',
+                    purpose: `Difference between ${catLabel} Purchase Qty and Sales Qty for this outlet (+ means excess purchased; − means more sold than purchased).`,
                     source: 'Calculated directly from Total Purchase Qty minus Total Sales Qty for this outlet.',
                     formula: `${formatNum(pQty)} − ${formatNum(sQty)} = ${diff > 0 ? '+' : ''}${formatNum(diff)}`,
                     files: [...purchFiles, ...salesFiles],
+                    showSales: true,
+                    showPurch: true,
                   },
                   amt_diff: {
                     title: 'Amt Diff (S − P)',
-                    value: formatAmt(amts.salesAmt - amts.purchAmt),
-                    accent: amts.salesAmt - amts.purchAmt >= 0 ? 'text-emerald-700' : 'text-red-600',
-                    purpose: 'Gross rupee difference between Sales Amount and Purchase Amount for this outlet.',
+                    value: formatAmt(amtDiff),
+                    accent: amtDiff >= 0 ? 'text-emerald-700' : 'text-red-600',
+                    purpose: `Gross rupee difference for ${catLabel} between Sales Amount and Purchase Amount for this outlet.`,
                     source: 'Calculated directly from Sales Amount minus Purchase Amount.',
-                    formula: `${formatAmt(amts.salesAmt)} − ${formatAmt(amts.purchAmt)} = ${formatAmt(amts.salesAmt - amts.purchAmt)}`,
+                    formula: `${formatAmt(amts.salesAmt)} − ${formatAmt(amts.purchAmt)} = ${formatAmt(amtDiff)}`,
                     files: [...salesFiles, ...purchFiles],
+                    showSales: true,
+                    showPurch: true,
                   },
                   rm_pct: {
                     title: 'RM %',
                     value: rmPct,
                     accent: 'text-blue-800',
-                    purpose: 'Raw Material Cost Percentage for this outlet — shows how much of every ₹100 in Sales goes toward Raw Material Purchases.',
+                    purpose: `Raw Material Cost Percentage for ${catLabel} in this outlet — shows how much of every ₹100 in Sales goes toward Raw Material Purchases.`,
                     source: 'Calculated from Purchase Amount (₹) divided by Sales Amount (₹) multiplied by 100.',
                     formula: `(${formatAmt(amts.purchAmt)} ÷ ${formatAmt(amts.salesAmt)}) × 100 = ${rmPct}`,
                     files: [...purchFiles, ...salesFiles],
+                    showSales: true,
+                    showPurch: true,
                   },
                 }[selectedKpiInfo];
 
                 return (
-                  <div className="fixed inset-y-0 right-0 z-50 w-full max-w-sm bg-white border-l border-slate-200 shadow-2xl p-5 flex flex-col justify-between overflow-y-auto">
+                  <div className="fixed inset-y-0 right-0 z-50 w-full max-w-md bg-white border-l border-slate-200 shadow-2xl p-5 flex flex-col justify-between overflow-y-auto">
                     <div className="space-y-4">
                       <div className="flex items-start justify-between border-b border-slate-200 pb-3">
                         <div>
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 truncate max-w-[260px]">{scopeLabel}</p>
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 truncate max-w-[300px]">{scopeLabel}</p>
                           <h3 className="text-lg font-extrabold text-slate-900 mt-0.5">{infoMap.title}</h3>
                         </div>
                         <button
@@ -2257,6 +2391,35 @@ export const CategoryUploadPage: React.FC = () => {
                         <p className={`text-2xl font-extrabold mt-1 ${infoMap.accent}`}>{infoMap.value}</p>
                       </div>
 
+                      <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 border border-slate-200 rounded-xl p-3">
+                        <div>
+                          <span className="text-slate-500 block">Sales Qty / Amt</span>
+                          <span className="font-bold text-emerald-700">{formatNum(sQty)}</span>
+                          <span className="text-slate-400"> • </span>
+                          <span className="font-bold text-emerald-900">{formatAmt(amts.salesAmt)}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block">Purch Qty / Amt</span>
+                          <span className="font-bold text-orange-700">{formatNum(pQty)}</span>
+                          <span className="text-slate-400"> • </span>
+                          <span className="font-bold text-amber-900">{formatAmt(amts.purchAmt)}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block">Qty Diff (P − S)</span>
+                          <span className={`font-bold ${diff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                            {diff > 0 ? `+${formatNum(diff)}` : formatNum(diff)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block">Amt Diff / RM %</span>
+                          <span className={`font-bold ${amtDiff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                            {amtDiff > 0 ? '+' : ''}{formatAmt(amtDiff)}
+                          </span>
+                          <span className="text-slate-400"> • </span>
+                          <span className="font-bold text-blue-700">{rmPct}</span>
+                        </div>
+                      </div>
+
                       <div>
                         <p className="text-xs font-bold uppercase text-slate-500 mb-1">What it is for</p>
                         <p className="text-sm text-slate-700 leading-relaxed">{infoMap.purpose}</p>
@@ -2271,6 +2434,50 @@ export const CategoryUploadPage: React.FC = () => {
                         <p className="text-[11px] font-bold uppercase text-slate-500 mb-1">Calculation</p>
                         <p className="text-xs font-mono text-slate-800 break-words">{infoMap.formula}</p>
                       </div>
+
+                      {infoMap.showSales && salesItems.length > 0 && (
+                        <div>
+                          <p className="text-xs font-bold uppercase text-emerald-700 mb-1.5">
+                            Individual Sales Items ({salesItems.length})
+                          </p>
+                          <div className="max-h-48 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
+                            {salesItems.map((it) => (
+                              <div key={it.name} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                                <span className="font-medium text-slate-800 truncate">{it.name}</span>
+                                <span className="shrink-0 font-mono text-right">
+                                  <span className="font-bold text-emerald-700">{formatNum(it.qty)}</span>
+                                  <span className="text-slate-400"> • </span>
+                                  <span className="font-semibold text-slate-900">
+                                    ₹{it.amt.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                                  </span>
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {infoMap.showPurch && purchItems.length > 0 && (
+                        <div>
+                          <p className="text-xs font-bold uppercase text-amber-700 mb-1.5">
+                            Individual Purchase Raw Materials ({purchItems.length})
+                          </p>
+                          <div className="max-h-48 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
+                            {purchItems.map((it) => (
+                              <div key={it.name} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                                <span className="font-medium text-slate-800 truncate">{it.name}</span>
+                                <span className="shrink-0 font-mono text-right">
+                                  <span className="font-bold text-amber-700">{formatNum(it.qty)}</span>
+                                  <span className="text-slate-400"> • </span>
+                                  <span className="font-semibold text-slate-900">
+                                    ₹{it.amt.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                                  </span>
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                       {infoMap.files.length > 0 && (
                         <div>
