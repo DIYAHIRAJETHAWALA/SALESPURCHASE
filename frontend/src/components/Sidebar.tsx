@@ -104,9 +104,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => 
                 <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-black/70'}`} />
                 <span>{item.label}</span>
               </div>
-              {item.highlight && !isActive && (
-                <span className="w-2 h-2 rounded-full bg-black"></span>
-              )}
             </button>
           );
         })}
