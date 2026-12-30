@@ -504,19 +504,6 @@ export const FactoryPage: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
-            onClick={handleOneClickSync}
-            disabled={syncing}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-semibold text-sm shadow-md shadow-indigo-500/20 hover:from-indigo-700 hover:to-blue-700 disabled:opacity-60 transition-all cursor-pointer"
-          >
-            {syncing ? (
-              <RefreshCw className="w-4 h-4 animate-spin" />
-            ) : (
-              <Zap className="w-4 h-4" />
-            )}
-            <span>{syncing ? 'Loading Data...' : '1-Click Get Sales & Purchase'}</span>
-          </button>
-
-          <button
             onClick={() => {
               setActiveTab('recipes');
               setShowAddRecipeForm(true);
@@ -558,16 +545,8 @@ export const FactoryPage: React.FC = () => {
             Click once to load all Factory &amp; Franchise Sales &amp; Purchase data
           </h2>
           <p className="text-sm text-slate-500 max-w-lg mx-auto">
-            This pulls raw material sales from Factory to Franchise and food item sales from Franchise, ready for direct editing.
+            Upload your Sales &amp; Purchase Excel files in the SP Difference page to automatically populate raw material sales and food item data.
           </p>
-          <button
-            onClick={handleOneClickSync}
-            disabled={syncing}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700 shadow-md cursor-pointer"
-          >
-            <Zap className="w-4 h-4" />
-            <span>{syncing ? 'Loading...' : '1-Click Get Sales & Purchase'}</span>
-          </button>
         </div>
       )}
 

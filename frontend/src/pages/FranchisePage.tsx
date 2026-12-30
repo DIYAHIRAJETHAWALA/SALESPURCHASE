@@ -660,15 +660,6 @@ export const FranchisePage: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
-            onClick={handleOneClickSync}
-            disabled={syncing}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-semibold text-sm shadow-md shadow-indigo-500/20 hover:from-indigo-700 hover:to-blue-700 disabled:opacity-60 transition-all cursor-pointer"
-          >
-            {syncing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
-            <span>{syncing ? 'Loading Data...' : '1-Click Get Sales & Purchase'}</span>
-          </button>
-
-          <button
             onClick={() => setShowAddOutletForm((v) => !v)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition-all cursor-pointer"
           >
@@ -717,16 +708,8 @@ export const FranchisePage: React.FC = () => {
             Click once to load all Factory &amp; Franchise Sales &amp; Purchase data
           </h2>
           <p className="text-sm text-slate-500 max-w-lg mx-auto">
-            View outlet-wise Burger, Sandwich, Fries, Beverages, Pizza &amp; Garlic Bread sales, recipes, and raw materials in g/kg/ml/L/pack/piece.
+            Upload your Sales &amp; Purchase Excel files in the SP Difference page to view outlet-wise Burger, Sandwich, Fries, Beverages, Pizza &amp; Garlic Bread sales, recipes, and raw materials.
           </p>
-          <button
-            onClick={handleOneClickSync}
-            disabled={syncing}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700 shadow-md cursor-pointer"
-          >
-            <Zap className="w-4 h-4" />
-            <span>{syncing ? 'Loading...' : '1-Click Get Sales & Purchase'}</span>
-          </button>
         </div>
       )}
 
