@@ -440,13 +440,16 @@ export const CategoryUploadPage: React.FC = () => {
     setSelectedItem('__ALL_ITEMS__');
   };
 
+  const normItemKey = (s: string) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+
   const purchaseItemNames = useMemo(() => {
     const set = new Set<string>();
     for (const ds of datasets) {
       if (ds.category === 'purchase') {
         for (const o of ds.outlets) {
           for (const it of o.items) {
-            if (it.name) set.add(it.name);
+            const k = normItemKey(it.name);
+            if (k) set.add(k);
           }
         }
       }
@@ -461,19 +464,21 @@ export const CategoryUploadPage: React.FC = () => {
     const names: string[] = [];
     for (const o of activeData.outlets) {
       for (const it of o.items) {
+        const key = normItemKey(it.name);
         const isRawMaterial =
-          purchaseItemNames.has(it.name) ||
+          purchaseItemNames.has(key) ||
           it.purchase_packs > 0 ||
           it.purchase_units > 0 ||
           (it.purchase_amount || 0) > 0;
         if (
+          key &&
           isRawMaterial &&
           !isJunkItemName(it.name) &&
           !isOutletLikeName(it.name, knownOutlets) &&
-          !seen.has(it.name)
+          !seen.has(key)
         ) {
-          seen.add(it.name);
-          names.push(it.name);
+          seen.add(key);
+          names.push(it.name.replace(/\s+/g, ' ').trim());
         }
       }
     }
@@ -499,7 +504,7 @@ export const CategoryUploadPage: React.FC = () => {
 
   const itemMatchesTerm = (it: ItemRow, term: string, termCat: FoodCategory | 'Other'): boolean => {
     const isPurchItem =
-      purchaseItemNames.has(it.name) || it.purchase_packs > 0 || it.purchase_units > 0;
+      purchaseItemNames.has(normItemKey(it.name)) || it.purchase_packs > 0 || it.purchase_units > 0;
     const itemCat = getFoodCategory(it.name);
     if (termCat !== 'Other' && itemCat === termCat) {
       if (isPurchItem && it.name.toLowerCase().includes('jain') && !term.toLowerCase().includes('jain')) {
@@ -532,8 +537,8 @@ export const CategoryUploadPage: React.FC = () => {
     for (const o of activeData.outlets) {
       for (const it of o.items) {
         const isPurchItem =
-          purchaseItemNames.has(it.name) || it.purchase_packs > 0 || it.purchase_units > 0;
-        if (selectedItem !== '__ALL_ITEMS__' && it.name !== selectedItem) {
+          purchaseItemNames.has(normItemKey(it.name)) || it.purchase_packs > 0 || it.purchase_units > 0;
+        if (selectedItem !== '__ALL_ITEMS__' && normItemKey(it.name) !== normItemKey(selectedItem)) {
           if (!itemMatchesTerm(it, selectedItem, selectedCat)) {
             continue;
           }
@@ -567,8 +572,8 @@ export const CategoryUploadPage: React.FC = () => {
     const searchCat = q ? getFoodCategory(q) : 'Other';
     const list = activeOutletData.items.filter((item) => {
       const isPurchItem =
-        purchaseItemNames.has(item.name) || item.purchase_packs > 0 || item.purchase_units > 0;
-      if (selectedItem !== '__ALL_ITEMS__' && selectedItem !== '__SUMMARY__' && item.name !== selectedItem) {
+        purchaseItemNames.has(normItemKey(item.name)) || item.purchase_packs > 0 || item.purchase_units > 0;
+      if (selectedItem !== '__ALL_ITEMS__' && selectedItem !== '__SUMMARY__' && normItemKey(item.name) !== normItemKey(selectedItem)) {
         if (!itemMatchesTerm(item, selectedItem, selectedCat)) {
           return false;
         }
@@ -1830,7 +1835,7 @@ export const CategoryUploadPage: React.FC = () => {
                   ({ item }) =>
                     item.purchase_packs > 0 ||
                     item.purchase_units > 0 ||
-                    (purchaseItemNames.has(item.name) && item.sales_qty === 0)
+                    (purchaseItemNames.has(normItemKey(item.name)) && item.sales_qty === 0)
                 );
                 const totalS = salesRows.reduce((s, r) => s + r.item.sales_qty, 0);
                 const totalP = purchRows.reduce((s, r) => s + (r.item.purchase_packs > 0 ? r.item.purchase_packs : r.item.purchase_units), 0);
