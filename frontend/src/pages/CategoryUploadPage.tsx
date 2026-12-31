@@ -465,14 +465,8 @@ export const CategoryUploadPage: React.FC = () => {
     for (const o of activeData.outlets) {
       for (const it of o.items) {
         const key = normItemKey(it.name);
-        const isRawMaterial =
-          purchaseItemNames.has(key) ||
-          it.purchase_packs > 0 ||
-          it.purchase_units > 0 ||
-          (it.purchase_amount || 0) > 0;
         if (
           key &&
-          isRawMaterial &&
           !isJunkItemName(it.name) &&
           !isOutletLikeName(it.name, knownOutlets) &&
           !seen.has(key)
@@ -483,7 +477,7 @@ export const CategoryUploadPage: React.FC = () => {
       }
     }
     return names.sort((a, b) => a.localeCompare(b));
-  }, [activeData, purchaseItemNames]);
+  }, [activeData]);
 
   const activeOutletData = useMemo(() => {
     if (!activeData || !selectedOutlet || selectedOutlet === '__ALL__') return null;
