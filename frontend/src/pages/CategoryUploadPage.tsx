@@ -440,6 +440,20 @@ export const CategoryUploadPage: React.FC = () => {
     setSelectedItem('__ALL_ITEMS__');
   };
 
+  const purchaseItemNames = useMemo(() => {
+    const set = new Set<string>();
+    for (const ds of datasets) {
+      if (ds.category === 'purchase') {
+        for (const o of ds.outlets) {
+          for (const it of o.items) {
+            if (it.name) set.add(it.name);
+          }
+        }
+      }
+    }
+    return set;
+  }, [datasets]);
+
   const uniqueItemNames = useMemo(() => {
     if (!activeData) return [];
     const knownOutlets = new Set(activeData.outlets.map((o) => normalizeOutletStr(o.outlet)));
@@ -448,7 +462,10 @@ export const CategoryUploadPage: React.FC = () => {
     for (const o of activeData.outlets) {
       for (const it of o.items) {
         const isRawMaterial =
-          it.purchase_packs > 0 || it.purchase_units > 0 || (it.purchase_amount || 0) > 0;
+          purchaseItemNames.has(it.name) ||
+          it.purchase_packs > 0 ||
+          it.purchase_units > 0 ||
+          (it.purchase_amount || 0) > 0;
         if (
           isRawMaterial &&
           !isJunkItemName(it.name) &&
@@ -461,7 +478,7 @@ export const CategoryUploadPage: React.FC = () => {
       }
     }
     return names.sort((a, b) => a.localeCompare(b));
-  }, [activeData]);
+  }, [activeData, purchaseItemNames]);
 
   const activeOutletData = useMemo(() => {
     if (!activeData || !selectedOutlet || selectedOutlet === '__ALL__') return null;
@@ -481,7 +498,8 @@ export const CategoryUploadPage: React.FC = () => {
   }, [activeData, itemSearch]);
 
   const itemMatchesTerm = (it: ItemRow, term: string, termCat: FoodCategory | 'Other'): boolean => {
-    const isPurchItem = it.purchase_packs > 0 || it.purchase_units > 0;
+    const isPurchItem =
+      purchaseItemNames.has(it.name) || it.purchase_packs > 0 || it.purchase_units > 0;
     const itemCat = getFoodCategory(it.name);
     if (termCat !== 'Other' && itemCat === termCat) {
       if (isPurchItem && it.name.toLowerCase().includes('jain') && !term.toLowerCase().includes('jain')) {
@@ -513,7 +531,8 @@ export const CategoryUploadPage: React.FC = () => {
     const rows: Array<{ outlet: string; item: ItemRow }> = [];
     for (const o of activeData.outlets) {
       for (const it of o.items) {
-        const isPurchItem = it.purchase_packs > 0 || it.purchase_units > 0;
+        const isPurchItem =
+          purchaseItemNames.has(it.name) || it.purchase_packs > 0 || it.purchase_units > 0;
         if (selectedItem !== '__ALL_ITEMS__' && it.name !== selectedItem) {
           if (!itemMatchesTerm(it, selectedItem, selectedCat)) {
             continue;
@@ -547,7 +566,8 @@ export const CategoryUploadPage: React.FC = () => {
         : 'Other';
     const searchCat = q ? getFoodCategory(q) : 'Other';
     const list = activeOutletData.items.filter((item) => {
-      const isPurchItem = item.purchase_packs > 0 || item.purchase_units > 0;
+      const isPurchItem =
+        purchaseItemNames.has(item.name) || item.purchase_packs > 0 || item.purchase_units > 0;
       if (selectedItem !== '__ALL_ITEMS__' && selectedItem !== '__SUMMARY__' && item.name !== selectedItem) {
         if (!itemMatchesTerm(item, selectedItem, selectedCat)) {
           return false;
@@ -1806,7 +1826,12 @@ export const CategoryUploadPage: React.FC = () => {
 
               {selectedItem !== '__SUMMARY__' && itemTypeFilter === 'all' ? (() => {
                 const salesRows = filteredAllOutletItems.filter(({ item }) => item.sales_qty > 0 || item.name.trim().toLowerCase() === 'oil');
-                const purchRows = filteredAllOutletItems.filter(({ item }) => item.purchase_packs > 0 || item.purchase_units > 0);
+                const purchRows = filteredAllOutletItems.filter(
+                  ({ item }) =>
+                    item.purchase_packs > 0 ||
+                    item.purchase_units > 0 ||
+                    (purchaseItemNames.has(item.name) && item.sales_qty === 0)
+                );
                 const totalS = salesRows.reduce((s, r) => s + r.item.sales_qty, 0);
                 const totalP = purchRows.reduce((s, r) => s + (r.item.purchase_packs > 0 ? r.item.purchase_packs : r.item.purchase_units), 0);
                 const totalSAmt = salesRows.reduce((s, r) => s + getItemAmt(r.item, 'sales'), 0);
