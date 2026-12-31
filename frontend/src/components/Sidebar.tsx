@@ -7,8 +7,6 @@ import {
   Factory,
   Store,
   LayoutDashboard,
-  Sun,
-  Moon,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -108,30 +106,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => 
           );
         })}
       </nav>
-
-      {/* Black & White Light / Dark Mode Toggle */}
-      <div className="p-3 border-t border-black/15">
-        <button
-          type="button"
-          onClick={() => setDarkMode((v) => !v)}
-          title="Press D to toggle Light / Dark mode"
-          className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-semibold bg-black/5 hover:bg-black/10 text-black border border-black/15 transition-colors cursor-pointer"
-        >
-          <span className="flex items-center gap-2.5">
-            {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            <span>{darkMode ? 'Light Mode' : 'Dark Mode'}</span>
-          </span>
-          <span className="flex items-center gap-1.5">
-            <kbd className="px-1.5 py-0.5 rounded bg-white text-black border border-black/20 text-[10px] font-bold">
-              D
-            </kbd>
-            <span className="px-2 py-0.5 rounded bg-white text-black border border-black/20 text-[10px] uppercase">
-              {darkMode ? 'Dark' : 'Light'}
-            </span>
-          </span>
-        </button>
-      </div>
-
     </aside>
   );
 };
