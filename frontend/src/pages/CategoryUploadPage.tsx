@@ -473,6 +473,30 @@ export const CategoryUploadPage: React.FC = () => {
     });
   }, [activeData, itemSearch]);
 
+  const itemMatchesTerm = (it: ItemRow, term: string, termCat: FoodCategory | 'Other'): boolean => {
+    const isPurchItem = it.purchase_packs > 0 || it.purchase_units > 0;
+    const itemCat = getFoodCategory(it.name);
+    if (termCat !== 'Other' && itemCat === termCat) {
+      if (isPurchItem && it.name.toLowerCase().includes('jain') && !term.toLowerCase().includes('jain')) {
+        return false;
+      }
+      return true;
+    }
+    if (it.sales_qty > 0) {
+      const rec = findMatchingRecipe(it.name, DEFAULT_RECIPE_BOM);
+      if (rec && rec.ingredients.some((ing) => fuzzyMatch(term, ing.name))) {
+        return true;
+      }
+    }
+    if (isPurchItem) {
+      const rec = findMatchingRecipe(term, DEFAULT_RECIPE_BOM);
+      if (rec && rec.ingredients.some((ing) => fuzzyMatch(it.name, ing.name))) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   const filteredAllOutletItems = useMemo(() => {
     if (!activeData || selectedOutlet !== '__ALL__' || selectedItem === '__SUMMARY__') return [];
     const q = itemSearch.trim();
@@ -483,10 +507,8 @@ export const CategoryUploadPage: React.FC = () => {
     for (const o of activeData.outlets) {
       for (const it of o.items) {
         const isPurchItem = it.purchase_packs > 0 || it.purchase_units > 0;
-        const itemCat = getFoodCategory(it.name);
         if (selectedItem !== '__ALL_ITEMS__' && it.name !== selectedItem) {
-          // Keep purchase items from the same food category so Sales & Purchase show side-by-side
-          if (!(isPurchItem && selectedCat !== 'Other' && itemCat === selectedCat)) {
+          if (!itemMatchesTerm(it, selectedItem, selectedCat)) {
             continue;
           }
         }
@@ -494,12 +516,7 @@ export const CategoryUploadPage: React.FC = () => {
         if (itemTypeFilter === 'purchase' && !isPurchItem) continue;
         if (hideZeroSales && it.sales_qty === 0 && !isPurchItem) continue;
         if (q && !fuzzyMatch(q, o.outlet, it.name, it.size, it.menu_ref)) {
-          // If searching for a specific sales variant like "Chocolate 29", also show Purchase items of the same Food Category
-          if (!(isPurchItem && searchCat !== 'Other' && itemCat === searchCat)) {
-            continue;
-          }
-          // Skip Jain-specific raw materials unless user searched for "jain"
-          if (it.name.toLowerCase().includes('jain') && !q.toLowerCase().includes('jain')) {
+          if (!itemMatchesTerm(it, q, searchCat)) {
             continue;
           }
         }
@@ -524,9 +541,8 @@ export const CategoryUploadPage: React.FC = () => {
     const searchCat = q ? getFoodCategory(q) : 'Other';
     const list = activeOutletData.items.filter((item) => {
       const isPurchItem = item.purchase_packs > 0 || item.purchase_units > 0;
-      const itemCat = getFoodCategory(item.name);
       if (selectedItem !== '__ALL_ITEMS__' && selectedItem !== '__SUMMARY__' && item.name !== selectedItem) {
-        if (!(isPurchItem && selectedCat !== 'Other' && itemCat === selectedCat)) {
+        if (!itemMatchesTerm(item, selectedItem, selectedCat)) {
           return false;
         }
       }
@@ -535,13 +551,7 @@ export const CategoryUploadPage: React.FC = () => {
       if (hideZeroSales && item.sales_qty === 0 && !isPurchItem) return false;
       if (!q) return true;
       if (fuzzyMatch(q, item.name, item.size, item.menu_ref)) return true;
-      if (isPurchItem && searchCat !== 'Other' && itemCat === searchCat) {
-        if (item.name.toLowerCase().includes('jain') && !q.toLowerCase().includes('jain')) {
-          return false;
-        }
-        return true;
-      }
-      return false;
+      return itemMatchesTerm(item, q, searchCat);
     });
     return [...list].sort((a, b) => {
       const aHasP = a.purchase_packs > 0 || a.purchase_units > 0 ? 1 : 0;
