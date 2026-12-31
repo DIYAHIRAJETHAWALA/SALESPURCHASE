@@ -447,13 +447,20 @@ export const CategoryUploadPage: React.FC = () => {
     const names: string[] = [];
     for (const o of activeData.outlets) {
       for (const it of o.items) {
-        if (!isJunkItemName(it.name) && !isOutletLikeName(it.name, knownOutlets) && !seen.has(it.name)) {
+        const isRawMaterial =
+          it.purchase_packs > 0 || it.purchase_units > 0 || (it.purchase_amount || 0) > 0;
+        if (
+          isRawMaterial &&
+          !isJunkItemName(it.name) &&
+          !isOutletLikeName(it.name, knownOutlets) &&
+          !seen.has(it.name)
+        ) {
           seen.add(it.name);
           names.push(it.name);
         }
       }
     }
-    return names;
+    return names.sort((a, b) => a.localeCompare(b));
   }, [activeData]);
 
   const activeOutletData = useMemo(() => {

@@ -273,15 +273,8 @@ export const FranchisePage: React.FC = () => {
       const m = (r.raw_material || '').trim();
       if (m && !set.has(m.toLowerCase())) set.set(m.toLowerCase(), m);
     }
-    for (const rec of allRecipes) {
-      const ings = rec.customIngredients || rec.ingredients;
-      for (const ing of ings) {
-        const m = (ing.name || '').trim();
-        if (m && !set.has(m.toLowerCase())) set.set(m.toLowerCase(), m);
-      }
-    }
     return Array.from(set.values()).sort((a, b) => a.localeCompare(b));
-  }, [data?.factory_sales, allRecipes]);
+  }, [data?.factory_sales]);
 
   const filteredFactory = useMemo(() => {
     const rows = data?.factory_sales || [];
