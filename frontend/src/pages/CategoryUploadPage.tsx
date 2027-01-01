@@ -1814,7 +1814,7 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                     onChange={(e) => {
                       const val = e.target.value;
                       setItemSearch(val);
-                      if (val.trim().length >= 2 && selectedOutlet === '__ALL__' && selectedItem === '__SUMMARY__') {
+                      if (mode === 'outlets_qty' && val.trim().length >= 2 && selectedOutlet === '__ALL__' && selectedItem === '__SUMMARY__') {
                         const matchesOutlet = activeData.outlets.some((o) => fuzzyMatch(val, o.outlet));
                         const matchesItem = activeData.outlets.some((o) =>
                           o.items.some((it) => fuzzyMatch(val, it.name, it.size, it.menu_ref))
@@ -1845,7 +1845,7 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                     />
                     <span>Core 7 Food Items Only</span>
                   </label>
-                  {selectedItem !== '__SUMMARY__' && (
+                  {mode === 'outlets_qty' && selectedItem !== '__SUMMARY__' && (
                     <>
                       <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-semibold">
                         <button
@@ -1894,14 +1894,14 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                     </>
                   )}
                   <span className="text-xs font-semibold text-slate-500">
-                    {selectedItem === '__SUMMARY__'
+                    {mode === 'summary' || selectedItem === '__SUMMARY__'
                       ? `Showing ${filteredOutlets.length} of ${activeData.outlets.length} outlets`
                       : `Showing ${filteredAllOutletItems.length} rows`}
                   </span>
                 </div>
               </div>
 
-              {selectedItem !== '__SUMMARY__' && itemTypeFilter === 'all' ? (() => {
+              {mode === 'outlets_qty' && selectedItem !== '__SUMMARY__' && itemTypeFilter === 'all' ? (() => {
                 const salesRows = filteredAllOutletItems.filter(({ item }) => item.sales_qty > 0 || item.name.trim().toLowerCase() === 'oil');
                 const purchRows = filteredAllOutletItems.filter(
                   ({ item }) =>
@@ -2127,7 +2127,7 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                       >
                         Outlet Name
                       </th>
-                      {selectedItem !== '__SUMMARY__' && (
+                      {mode !== 'summary' && selectedItem !== '__SUMMARY__' && (
                         <th rowSpan={2} className="py-3 px-4 align-bottom bg-slate-50 border-r border-slate-200">
                           Food Item Name
                         </th>
@@ -2171,7 +2171,7 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                     )}
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
-                    {selectedItem === '__SUMMARY__'
+                    {mode === 'summary' || selectedItem === '__SUMMARY__'
                       ? filteredOutlets.map((o) => {
                           return (
                             <tr
@@ -2275,7 +2275,7 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                           </tr>
                         ))}
                   </tbody>
-                  {selectedItem === '__SUMMARY__' && filteredOutlets.length > 0 && (
+                  {(mode === 'summary' || selectedItem === '__SUMMARY__') && filteredOutlets.length > 0 && (
                     <tfoot className="bg-slate-900 text-white font-bold text-xs">
                       <tr>
                         <td className="py-3 px-4 sticky left-0 bg-slate-900 border-r border-slate-700">
