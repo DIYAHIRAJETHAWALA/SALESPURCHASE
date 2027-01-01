@@ -29,6 +29,8 @@ import {
   History,
   Trash2,
   Info,
+  Copy,
+  Check,
 } from 'lucide-react';
 
 const isJunkItemName = (name: string): boolean => {
@@ -109,6 +111,46 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
   );
   const [outletQuickSearch, setOutletQuickSearch] = useState<string>('');
   const [outletSearchOpen, setOutletSearchOpen] = useState<boolean>(false);
+  const [copiedCol, setCopiedCol] = useState<string | null>(null);
+
+  const copyColumnValues = (colKey: string, values: Array<string | number>) => {
+    const text = values.map((v) => String(v ?? '')).join('\n');
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopiedCol(colKey);
+      setTimeout(() => setCopiedCol((cur) => (cur === colKey ? null : cur)), 1500);
+    } catch {}
+  };
+
+  const renderCopyBtn = (colKey: string, values: Array<string | number>, label = 'Copy column') => (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        copyColumnValues(colKey, values);
+      }}
+      title={label}
+      className={`inline-flex items-center gap-1 ml-1.5 px-1.5 py-0.5 rounded border text-[10px] font-semibold transition-colors cursor-pointer ${
+        copiedCol === colKey
+          ? 'bg-emerald-600 text-white border-emerald-600'
+          : 'bg-white/80 text-slate-500 border-slate-300 hover:text-slate-900 hover:border-slate-400'
+      }`}
+    >
+      {copiedCol === colKey ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+      {copiedCol === colKey && <span>Copied</span>}
+    </button>
+  );
 
   React.useEffect(() => {
     setSelectedItem(mode === 'summary' ? '__SUMMARY__' : '__ALL_ITEMS__');
@@ -2125,23 +2167,65 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                         rowSpan={mode === 'summary' ? 1 : 2}
                         className="py-3 px-4 align-bottom bg-slate-50 border-r border-slate-200 sticky left-0 z-10 min-w-[230px]"
                       >
-                        Outlet Name
+                        <span className="inline-flex items-center">
+                          Outlet Name
+                          {renderCopyBtn(
+                            'outlet',
+                            mode === 'summary' || selectedItem === '__SUMMARY__'
+                              ? filteredOutlets.map((o) => o.outlet)
+                              : filteredAllOutletItems.map((r) => r.outlet),
+                            'Copy all Outlet Names'
+                          )}
+                        </span>
                       </th>
                       {mode !== 'summary' && selectedItem !== '__SUMMARY__' && (
                         <th rowSpan={2} className="py-3 px-4 align-bottom bg-slate-50 border-r border-slate-200">
-                          Food Item Name
+                          <span className="inline-flex items-center">
+                            Food Item Name
+                            {renderCopyBtn(
+                              'item_name',
+                              filteredAllOutletItems.map((r) => r.item.name),
+                              'Copy all Item Names'
+                            )}
+                          </span>
                         </th>
                       )}
                       {mode === 'summary' ? (
                         <>
                           <th className="py-3 px-4 text-right bg-blue-50/70 text-blue-800 border-r border-slate-200">
-                            Total Sales (₹)
+                            <span className="inline-flex items-center justify-end">
+                              Total Sales (₹)
+                              {renderCopyBtn(
+                                'sales_amt_sum',
+                                filteredOutlets.map((o) => outletAmountMap.get(o.outlet)?.salesAmt || 0),
+                                'Copy all Sales Amounts'
+                              )}
+                            </span>
                           </th>
                           <th className="py-3 px-4 text-right bg-amber-50/70 text-amber-800 border-r border-slate-200">
-                            Total Purchase (₹)
+                            <span className="inline-flex items-center justify-end">
+                              Total Purchase (₹)
+                              {renderCopyBtn(
+                                'purch_amt_sum',
+                                filteredOutlets.map((o) => outletAmountMap.get(o.outlet)?.purchAmt || 0),
+                                'Copy all Purchase Amounts'
+                              )}
+                            </span>
                           </th>
                           <th className="py-3 px-4 text-right bg-blue-50/70 text-blue-900 border-r border-slate-200">
-                            RM %
+                            <span className="inline-flex items-center justify-end">
+                              RM %
+                              {renderCopyBtn(
+                                'rm_pct_sum',
+                                filteredOutlets.map((o) => {
+                                  const amts = outletAmountMap.get(o.outlet);
+                                  const sa = amts?.salesAmt || 0;
+                                  const pa = amts?.purchAmt || 0;
+                                  return sa > 0 ? `${((pa * 100) / sa).toFixed(2)}%` : 'N/A';
+                                }),
+                                'Copy all RM %'
+                              )}
+                            </span>
                           </th>
                         </>
                       ) : (
@@ -2153,20 +2237,91 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                             Purchase
                           </th>
                           <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-slate-50 border-r border-slate-200">
-                            Qty Diff (P − S)
+                            <span className="inline-flex items-center justify-end">
+                              Qty Diff (P − S)
+                              {renderCopyBtn(
+                                'qty_diff_col',
+                                selectedItem === '__SUMMARY__'
+                                  ? filteredOutlets.map((o) => o.summary.purchase_units - o.summary.total_sales_qty)
+                                  : filteredAllOutletItems.map((r) => r.item.purchase_units - r.item.sales_qty),
+                                'Copy all Qty Diff'
+                              )}
+                            </span>
                           </th>
                           <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-blue-50/70 text-blue-900 border-r border-slate-200">
-                            RM %
+                            <span className="inline-flex items-center justify-end">
+                              RM %
+                              {renderCopyBtn(
+                                'rm_pct_col',
+                                selectedItem === '__SUMMARY__'
+                                  ? filteredOutlets.map((o) => {
+                                      const amts = outletAmountMap.get(o.outlet);
+                                      const sa = amts?.salesAmt || 0;
+                                      const pa = amts?.purchAmt || 0;
+                                      return sa > 0 ? `${((pa * 100) / sa).toFixed(2)}%` : 'N/A';
+                                    })
+                                  : filteredAllOutletItems.map((r) => {
+                                      const sa = getItemAmt(r.item, 'sales');
+                                      const pa = getItemAmt(r.item, 'purchase');
+                                      return sa > 0 ? `${((pa * 100) / sa).toFixed(2)}%` : 'N/A';
+                                    }),
+                                'Copy all RM %'
+                              )}
+                            </span>
                           </th>
                         </>
                       )}
                     </tr>
                     {mode !== 'summary' && (
                       <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                        <th className="py-2.5 px-4 text-right whitespace-nowrap">Sales Qty</th>
-                        <th className="py-2.5 px-4 text-right whitespace-nowrap border-r border-slate-200">Sales Amt (₹)</th>
-                        <th className="py-2.5 px-4 text-right whitespace-nowrap">Purchase Qty</th>
-                        <th className="py-2.5 px-4 text-right whitespace-nowrap border-r border-slate-200">Purch Amt (₹)</th>
+                        <th className="py-2.5 px-4 text-right whitespace-nowrap">
+                          <span className="inline-flex items-center justify-end">
+                            Sales Qty
+                            {renderCopyBtn(
+                              'sales_qty_col',
+                              selectedItem === '__SUMMARY__'
+                                ? filteredOutlets.map((o) => o.summary.total_sales_qty)
+                                : filteredAllOutletItems.map((r) => r.item.sales_qty),
+                              'Copy all Sales Qty'
+                            )}
+                          </span>
+                        </th>
+                        <th className="py-2.5 px-4 text-right whitespace-nowrap border-r border-slate-200">
+                          <span className="inline-flex items-center justify-end">
+                            Sales Amt (₹)
+                            {renderCopyBtn(
+                              'sales_amt_col',
+                              selectedItem === '__SUMMARY__'
+                                ? filteredOutlets.map((o) => outletAmountMap.get(o.outlet)?.salesAmt || 0)
+                                : filteredAllOutletItems.map((r) => getItemAmt(r.item, 'sales')),
+                              'Copy all Sales Amounts'
+                            )}
+                          </span>
+                        </th>
+                        <th className="py-2.5 px-4 text-right whitespace-nowrap">
+                          <span className="inline-flex items-center justify-end">
+                            Purchase Qty
+                            {renderCopyBtn(
+                              'purch_qty_col',
+                              selectedItem === '__SUMMARY__'
+                                ? filteredOutlets.map((o) => o.summary.purchase_units)
+                                : filteredAllOutletItems.map((r) => (r.item.purchase_packs > 0 ? r.item.purchase_packs : r.item.purchase_units)),
+                              'Copy all Purchase Qty'
+                            )}
+                          </span>
+                        </th>
+                        <th className="py-2.5 px-4 text-right whitespace-nowrap border-r border-slate-200">
+                          <span className="inline-flex items-center justify-end">
+                            Purch Amt (₹)
+                            {renderCopyBtn(
+                              'purch_amt_col',
+                              selectedItem === '__SUMMARY__'
+                                ? filteredOutlets.map((o) => outletAmountMap.get(o.outlet)?.purchAmt || 0)
+                                : filteredAllOutletItems.map((r) => getItemAmt(r.item, 'purchase')),
+                              'Copy all Purchase Amounts'
+                            )}
+                          </span>
+                        </th>
                       </tr>
                     )}
                   </thead>
