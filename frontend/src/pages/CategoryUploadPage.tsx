@@ -1972,11 +1972,6 @@ export const CategoryUploadPage: React.FC = () => {
                                         <span className={`font-bold ${rowDiff >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                                           {rowDiff > 0 ? `+${formatNum(rowDiff)}` : formatNum(rowDiff)}
                                         </span>
-                                        {matchedSales > 0 && (
-                                          <span className="block text-[10px] text-slate-400">
-                                            vs {formatNum(matchedSales)} sold
-                                          </span>
-                                        )}
                                       </td>
                                     </tr>
                                   );
