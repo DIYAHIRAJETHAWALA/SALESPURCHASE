@@ -794,7 +794,7 @@ export const FranchisePage: React.FC = () => {
               }`}
             >
               <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
-                <span>RM % &amp; Gross Margin</span>
+                <span>RM % &amp; Qty Diff</span>
                 <span className="flex items-center gap-1.5">
                   <Info className="w-3.5 h-3.5 text-slate-400" />
                   <Percent className="w-4 h-4 text-blue-500" />
@@ -802,7 +802,11 @@ export const FranchisePage: React.FC = () => {
               </div>
               <div className="text-2xl font-bold text-slate-900 mt-1.5">{kpis.rmPct.toFixed(1)}%</div>
               <div className="text-xs text-slate-500 mt-0.5">
-                Margin: <span className="font-semibold text-emerald-700">{fmtCurr(kpis.grossMargin)}</span>
+                Qty Diff (P − S):{' '}
+                <span className={`font-semibold ${(kpis.purchaseQty - kpis.salesQty) >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                  {(kpis.purchaseQty - kpis.salesQty) > 0 ? '+' : ''}
+                  {fmtNum(kpis.purchaseQty - kpis.salesQty)}
+                </span>
               </div>
             </button>
           </div>
@@ -838,13 +842,13 @@ export const FranchisePage: React.FC = () => {
                 formula: `Sum of (Food Qty Sold × Recipe Unit Cost) across ${allRecipes.length} recipes = ${fmtCurr(kpis.estMakingCost)}`,
               },
               rm_margin: {
-                title: 'RM % & Gross Margin',
+                title: 'RM % & Qty Diff',
                 value: `${kpis.rmPct.toFixed(1)}%`,
-                sub: `Margin: ${fmtCurr(kpis.grossMargin)}`,
+                sub: `Qty Diff (P − S): ${(kpis.purchaseQty - kpis.salesQty) > 0 ? '+' : ''}${fmtNum(kpis.purchaseQty - kpis.salesQty)}`,
                 accent: 'text-blue-700',
-                purpose: 'Shows Raw Material Cost % of Sales and the remaining Gross Margin (Sales minus Raw Material Purchases).',
+                purpose: 'Shows Raw Material Cost % of Sales and the Qty Difference between Purchase Qty and Sales Qty.',
                 source: 'Calculated directly from Food Items Made & Sold (Sales) and Raw Material Bought (Purchases).',
-                formula: `RM % = (${fmtCurr(kpis.purchaseAmt)} ÷ ${fmtCurr(kpis.salesAmt)}) × 100 = ${kpis.rmPct.toFixed(1)}% | Margin = ${fmtCurr(kpis.salesAmt)} − ${fmtCurr(kpis.purchaseAmt)} = ${fmtCurr(kpis.grossMargin)}`,
+                formula: `RM % = (${fmtCurr(kpis.purchaseAmt)} ÷ ${fmtCurr(kpis.salesAmt)}) × 100 = ${kpis.rmPct.toFixed(1)}% | Qty Diff = ${fmtNum(kpis.purchaseQty)} − ${fmtNum(kpis.salesQty)} = ${(kpis.purchaseQty - kpis.salesQty) > 0 ? '+' : ''}${fmtNum(kpis.purchaseQty - kpis.salesQty)}`,
               },
             }[selectedKpiInfo];
 

@@ -115,7 +115,7 @@ export const CategoryUploadPage: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedKpiInfo, setSelectedKpiInfo] = useState<
-    'sales_qty' | 'sales_amt' | 'purch_qty' | 'purch_amt' | 'qty_diff' | 'amt_diff' | 'rm_pct' | null
+    'sales_qty' | 'sales_amt' | 'purch_qty' | 'purch_amt' | 'qty_diff' | 'rm_pct' | null
   >(null);
   const [modalRecipe, setModalRecipe] = useState<{
     recipe: RecipeBomItem | null;
@@ -1466,7 +1466,6 @@ export const CategoryUploadPage: React.FC = () => {
               {/* Side-View Description Drawer */}
               {selectedKpiInfo && (() => {
                 const qtyDiff = mergedTotals.purchQty - mergedTotals.salesQty;
-                const amtDiff = mergedTotals.salesAmt - mergedTotals.purchAmt;
                 const rmPct = mergedTotals.salesAmt > 0 ? `${((mergedTotals.purchAmt * 100) / mergedTotals.salesAmt).toFixed(2)}%` : 'N/A';
                 const salesFiles = datasets.filter((d) => d.category === 'sales').map((d) => d.filename);
                 const purchFiles = datasets.filter((d) => d.category === 'purchase').map((d) => d.filename);
@@ -1546,17 +1545,6 @@ export const CategoryUploadPage: React.FC = () => {
                     source: 'Calculated directly from Total Purchase Qty minus Total Sales Qty.',
                     formula: `${formatNum(mergedTotals.purchQty)} − ${formatNum(mergedTotals.salesQty)} = ${qtyDiff > 0 ? '+' : ''}${formatNum(qtyDiff)}`,
                     files: [...purchFiles, ...salesFiles],
-                    showSales: true,
-                    showPurch: true,
-                  },
-                  amt_diff: {
-                    title: 'Amt Diff (S − P)',
-                    value: `${amtDiff > 0 ? '+' : ''}₹${amtDiff.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
-                    accent: amtDiff >= 0 ? 'text-emerald-700' : 'text-rose-700',
-                    purpose: `Shows the net rupee margin for ${catLabel} between Sales Revenue and Raw Material Purchase Cost.`,
-                    source: 'Calculated directly from Sales Amount (₹) minus Purchase Amount (₹).',
-                    formula: `₹${mergedTotals.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })} − ₹${mergedTotals.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })} = ${amtDiff > 0 ? '+' : ''}₹${amtDiff.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
-                    files: [...salesFiles, ...purchFiles],
                     showSales: true,
                     showPurch: true,
                   },
@@ -2321,7 +2309,6 @@ export const CategoryUploadPage: React.FC = () => {
                 const sQty = activeOutletData.summary.total_sales_qty;
                 const pQty = activeOutletData.summary.purchase_units;
                 const diff = pQty - sQty;
-                const amtDiff = amts.salesAmt - amts.purchAmt;
                 const rmPct = amts.salesAmt > 0 ? `${((amts.purchAmt * 100) / amts.salesAmt).toFixed(2)}%` : 'N/A';
                 const catLabel = selectedFoodCategory === '__ALL__' ? 'All Categories' : selectedFoodCategory;
                 const scopeLabel = `${activeOutletData.outlet} • ${catLabel}`;
@@ -2390,17 +2377,6 @@ export const CategoryUploadPage: React.FC = () => {
                     source: 'Calculated directly from Total Purchase Qty minus Total Sales Qty for this outlet.',
                     formula: `${formatNum(pQty)} − ${formatNum(sQty)} = ${diff > 0 ? '+' : ''}${formatNum(diff)}`,
                     files: [...purchFiles, ...salesFiles],
-                    showSales: true,
-                    showPurch: true,
-                  },
-                  amt_diff: {
-                    title: 'Amt Diff (S − P)',
-                    value: formatAmt(amtDiff),
-                    accent: amtDiff >= 0 ? 'text-emerald-700' : 'text-red-600',
-                    purpose: `Gross rupee difference for ${catLabel} between Sales Amount and Purchase Amount for this outlet.`,
-                    source: 'Calculated directly from Sales Amount minus Purchase Amount.',
-                    formula: `${formatAmt(amts.salesAmt)} − ${formatAmt(amts.purchAmt)} = ${formatAmt(amtDiff)}`,
-                    files: [...salesFiles, ...purchFiles],
                     showSales: true,
                     showPurch: true,
                   },
