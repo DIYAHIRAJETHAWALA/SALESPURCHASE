@@ -1374,7 +1374,7 @@ export const CategoryUploadPage: React.FC = () => {
           {/* Merged Totals KPI Strip */}
           {selectedOutlet === '__ALL__' && activeData.outlets.length > 0 && (
             <>
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                 <button
                   type="button"
                   onClick={() => setSelectedKpiInfo((v) => (v === 'sales_qty' ? null : 'sales_qty'))}
@@ -1445,26 +1445,6 @@ export const CategoryUploadPage: React.FC = () => {
                   <p className={`text-xl font-extrabold mt-1 ${(mergedTotals.purchQty - mergedTotals.salesQty) >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                     {(mergedTotals.purchQty - mergedTotals.salesQty) > 0 ? '+' : ''}{formatNum(mergedTotals.purchQty - mergedTotals.salesQty)}
                   </p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedKpiInfo((v) => (v === 'amt_diff' ? null : 'amt_diff'))}
-                  className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
-                    selectedKpiInfo === 'amt_diff' ? 'border-emerald-600 ring-2 ring-emerald-200' : 'border-slate-200'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <p className="text-[11px] font-bold uppercase text-slate-400">Amt Diff (S − P)</p>
-                    <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  </div>
-                  {(() => {
-                    const amtDiff = mergedTotals.salesAmt - mergedTotals.purchAmt;
-                    return (
-                      <p className={`text-xl font-extrabold mt-1 ${amtDiff >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
-                        {amtDiff > 0 ? '+' : ''}₹{amtDiff.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                      </p>
-                    );
-                  })()}
                 </button>
                 <button
                   type="button"
@@ -1638,11 +1618,7 @@ export const CategoryUploadPage: React.FC = () => {
                           </span>
                         </div>
                         <div>
-                          <span className="text-slate-500 block">Amt Diff / RM %</span>
-                          <span className={`font-bold ${amtDiff >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
-                            {amtDiff > 0 ? '+' : ''}₹{amtDiff.toLocaleString(undefined, { maximumFractionDigits: 0 })}
-                          </span>
-                          <span className="text-slate-400"> • </span>
+                          <span className="text-slate-500 block">RM % (Purch/Sales)</span>
                           <span className="font-bold text-blue-700">{rmPct}</span>
                         </div>
                       </div>
@@ -2068,9 +2044,6 @@ export const CategoryUploadPage: React.FC = () => {
                       <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-slate-50 border-r border-slate-200">
                         Qty Diff (P − S)
                       </th>
-                      <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-slate-50 border-r border-slate-200">
-                        Amt Diff (S − P)
-                      </th>
                       <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-blue-50/70 text-blue-900 border-r border-slate-200">
                         RM %
                       </th>
@@ -2126,17 +2099,11 @@ export const CategoryUploadPage: React.FC = () => {
                                 const amts = outletAmountMap.get(o.outlet);
                                 const sa = amts?.salesAmt || 0;
                                 const pa = amts?.purchAmt || 0;
-                                const amtDiff = sa - pa;
                                 const rm = sa > 0 ? `${((pa * 100) / sa).toFixed(2)}%` : 'N/A';
                                 return (
-                                  <>
-                                    <td className={`py-3 px-4 text-right font-bold border-r border-slate-100 ${amtDiff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
-                                      {amtDiff > 0 ? '+' : ''}₹{amtDiff.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                                    </td>
-                                    <td className="py-3 px-4 text-right font-bold text-blue-800 border-r border-slate-100">
-                                      {rm}
-                                    </td>
-                                  </>
+                                  <td className="py-3 px-4 text-right font-bold text-blue-800 border-r border-slate-100">
+                                    {rm}
+                                  </td>
                                 );
                               })()}
                             </tr>
@@ -2177,16 +2144,10 @@ export const CategoryUploadPage: React.FC = () => {
                             {(() => {
                               const sa = getItemAmt(item, 'sales');
                               const pa = getItemAmt(item, 'purchase');
-                              const amtDiff = sa - pa;
                               return (
-                                <>
-                                  <td className={`py-3 px-4 text-right font-bold border-r border-slate-100 ${amtDiff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
-                                    {amtDiff > 0 ? '+' : ''}₹{amtDiff.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                                  </td>
-                                  <td className="py-3 px-4 text-right font-bold text-blue-800 border-r border-slate-100">
-                                    {sa > 0 ? `${((pa * 100) / sa).toFixed(2)}%` : 'N/A'}
-                                  </td>
-                                </>
+                                <td className="py-3 px-4 text-right font-bold text-blue-800 border-r border-slate-100">
+                                  {sa > 0 ? `${((pa * 100) / sa).toFixed(2)}%` : 'N/A'}
+                                </td>
                               );
                             })()}
                           </tr>
@@ -2215,14 +2176,6 @@ export const CategoryUploadPage: React.FC = () => {
                           return (
                             <td className={`py-3 px-4 text-right font-mono border-r border-slate-700 ${diff >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
                               {diff > 0 ? `+${formatNum(diff)}` : formatNum(diff)}
-                            </td>
-                          );
-                        })()}
-                        {(() => {
-                          const amtDiff = mergedTotals.salesAmt - mergedTotals.purchAmt;
-                          return (
-                            <td className={`py-3 px-4 text-right font-mono border-r border-slate-700 ${amtDiff >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
-                              {amtDiff > 0 ? '+' : ''}₹{amtDiff.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                             </td>
                           );
                         })()}
@@ -2507,11 +2460,7 @@ export const CategoryUploadPage: React.FC = () => {
                           </span>
                         </div>
                         <div>
-                          <span className="text-slate-500 block">Amt Diff / RM %</span>
-                          <span className={`font-bold ${amtDiff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
-                            {amtDiff > 0 ? '+' : ''}{formatAmt(amtDiff)}
-                          </span>
-                          <span className="text-slate-400"> • </span>
+                          <span className="text-slate-500 block">RM %</span>
                           <span className="font-bold text-blue-700">{rmPct}</span>
                         </div>
                       </div>
