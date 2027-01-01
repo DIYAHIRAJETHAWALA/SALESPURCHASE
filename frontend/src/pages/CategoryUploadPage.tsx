@@ -1482,20 +1482,22 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
           {/* Merged Totals KPI Strip */}
           {selectedOutlet === '__ALL__' && activeData.outlets.length > 0 && (
             <>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setSelectedKpiInfo((v) => (v === 'sales_qty' ? null : 'sales_qty'))}
-                  className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
-                    selectedKpiInfo === 'sales_qty' ? 'border-emerald-600 ring-2 ring-emerald-200' : 'border-slate-200'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <p className="text-[11px] font-bold uppercase text-slate-400">Total Sales Qty</p>
-                    <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  </div>
-                  <p className="text-xl font-extrabold text-emerald-700 mt-1">{formatNum(mergedTotals.salesQty)}</p>
-                </button>
+              <div className={`grid gap-3 ${mode === 'summary' ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'}`}>
+                {mode === 'outlets_qty' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedKpiInfo((v) => (v === 'sales_qty' ? null : 'sales_qty'))}
+                    className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
+                      selectedKpiInfo === 'sales_qty' ? 'border-emerald-600 ring-2 ring-emerald-200' : 'border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="text-[11px] font-bold uppercase text-slate-400">Total Sales Qty</p>
+                      <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    </div>
+                    <p className="text-xl font-extrabold text-emerald-700 mt-1">{formatNum(mergedTotals.salesQty)}</p>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setSelectedKpiInfo((v) => (v === 'sales_amt' ? null : 'sales_amt'))}
@@ -1511,19 +1513,21 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                     ₹{mergedTotals.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                   </p>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedKpiInfo((v) => (v === 'purch_qty' ? null : 'purch_qty'))}
-                  className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
-                    selectedKpiInfo === 'purch_qty' ? 'border-amber-600 ring-2 ring-amber-200' : 'border-slate-200'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <p className="text-[11px] font-bold uppercase text-slate-400">Total Purchase Qty</p>
-                    <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  </div>
-                  <p className="text-xl font-extrabold text-amber-700 mt-1">{formatNum(mergedTotals.purchQty)}</p>
-                </button>
+                {mode === 'outlets_qty' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedKpiInfo((v) => (v === 'purch_qty' ? null : 'purch_qty'))}
+                    className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
+                      selectedKpiInfo === 'purch_qty' ? 'border-amber-600 ring-2 ring-amber-200' : 'border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="text-[11px] font-bold uppercase text-slate-400">Total Purchase Qty</p>
+                      <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    </div>
+                    <p className="text-xl font-extrabold text-amber-700 mt-1">{formatNum(mergedTotals.purchQty)}</p>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setSelectedKpiInfo((v) => (v === 'purch_amt' ? null : 'purch_amt'))}
@@ -1539,21 +1543,23 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                     ₹{mergedTotals.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                   </p>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedKpiInfo((v) => (v === 'qty_diff' ? null : 'qty_diff'))}
-                  className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
-                    selectedKpiInfo === 'qty_diff' ? 'border-rose-600 ring-2 ring-rose-200' : 'border-slate-200'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <p className="text-[11px] font-bold uppercase text-slate-400">Qty Diff (P − S)</p>
-                    <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  </div>
-                  <p className={`text-xl font-extrabold mt-1 ${(mergedTotals.purchQty - mergedTotals.salesQty) >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
-                    {(mergedTotals.purchQty - mergedTotals.salesQty) > 0 ? '+' : ''}{formatNum(mergedTotals.purchQty - mergedTotals.salesQty)}
-                  </p>
-                </button>
+                {mode === 'outlets_qty' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedKpiInfo((v) => (v === 'qty_diff' ? null : 'qty_diff'))}
+                    className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
+                      selectedKpiInfo === 'qty_diff' ? 'border-rose-600 ring-2 ring-rose-200' : 'border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="text-[11px] font-bold uppercase text-slate-400">Qty Diff (P − S)</p>
+                      <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    </div>
+                    <p className={`text-xl font-extrabold mt-1 ${(mergedTotals.purchQty - mergedTotals.salesQty) >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                      {(mergedTotals.purchQty - mergedTotals.salesQty) > 0 ? '+' : ''}{formatNum(mergedTotals.purchQty - mergedTotals.salesQty)}
+                    </p>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setSelectedKpiInfo((v) => (v === 'rm_pct' ? null : 'rm_pct'))}
@@ -2116,7 +2122,7 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                   <thead>
                     <tr className="bg-slate-100 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-700">
                       <th
-                        rowSpan={2}
+                        rowSpan={mode === 'summary' ? 1 : 2}
                         className="py-3 px-4 align-bottom bg-slate-50 border-r border-slate-200 sticky left-0 z-10 min-w-[230px]"
                       >
                         Outlet Name
@@ -2126,25 +2132,43 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                           Food Item Name
                         </th>
                       )}
-                      <th colSpan={2} className="py-2 px-4 text-center bg-blue-50/70 text-blue-800 border-b border-r border-slate-200">
-                        Sales
-                      </th>
-                      <th colSpan={2} className="py-2 px-4 text-center bg-amber-50/70 text-amber-800 border-b border-r border-slate-200">
-                        Purchase
-                      </th>
-                      <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-slate-50 border-r border-slate-200">
-                        Qty Diff (P − S)
-                      </th>
-                      <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-blue-50/70 text-blue-900 border-r border-slate-200">
-                        RM %
-                      </th>
+                      {mode === 'summary' ? (
+                        <>
+                          <th className="py-3 px-4 text-right bg-blue-50/70 text-blue-800 border-r border-slate-200">
+                            Total Sales (₹)
+                          </th>
+                          <th className="py-3 px-4 text-right bg-amber-50/70 text-amber-800 border-r border-slate-200">
+                            Total Purchase (₹)
+                          </th>
+                          <th className="py-3 px-4 text-right bg-blue-50/70 text-blue-900 border-r border-slate-200">
+                            RM %
+                          </th>
+                        </>
+                      ) : (
+                        <>
+                          <th colSpan={2} className="py-2 px-4 text-center bg-blue-50/70 text-blue-800 border-b border-r border-slate-200">
+                            Sales
+                          </th>
+                          <th colSpan={2} className="py-2 px-4 text-center bg-amber-50/70 text-amber-800 border-b border-r border-slate-200">
+                            Purchase
+                          </th>
+                          <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-slate-50 border-r border-slate-200">
+                            Qty Diff (P − S)
+                          </th>
+                          <th rowSpan={2} className="py-3 px-4 text-right align-bottom bg-blue-50/70 text-blue-900 border-r border-slate-200">
+                            RM %
+                          </th>
+                        </>
+                      )}
                     </tr>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                      <th className="py-2.5 px-4 text-right whitespace-nowrap">Sales Qty</th>
-                      <th className="py-2.5 px-4 text-right whitespace-nowrap border-r border-slate-200">Sales Amt (₹)</th>
-                      <th className="py-2.5 px-4 text-right whitespace-nowrap">Purchase Qty</th>
-                      <th className="py-2.5 px-4 text-right whitespace-nowrap border-r border-slate-200">Purch Amt (₹)</th>
-                    </tr>
+                    {mode !== 'summary' && (
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                        <th className="py-2.5 px-4 text-right whitespace-nowrap">Sales Qty</th>
+                        <th className="py-2.5 px-4 text-right whitespace-nowrap border-r border-slate-200">Sales Amt (₹)</th>
+                        <th className="py-2.5 px-4 text-right whitespace-nowrap">Purchase Qty</th>
+                        <th className="py-2.5 px-4 text-right whitespace-nowrap border-r border-slate-200">Purch Amt (₹)</th>
+                      </tr>
+                    )}
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
                     {selectedItem === '__SUMMARY__'
@@ -2165,23 +2189,27 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                               <td className="py-3 px-4 font-semibold text-blue-700 hover:underline sticky left-0 bg-white border-r border-slate-100 whitespace-nowrap">
                                 {o.outlet}
                               </td>
-                              <td className="py-3 px-4 text-right font-bold text-emerald-700">
-                                {formatNum(o.summary.total_sales_qty)}
-                              </td>
+                              {mode !== 'summary' && (
+                                <td className="py-3 px-4 text-right font-bold text-emerald-700">
+                                  {formatNum(o.summary.total_sales_qty)}
+                                </td>
+                              )}
                               <td className="py-3 px-4 text-right font-semibold text-emerald-800 border-r border-slate-100">
                                 {outletAmountMap.get(o.outlet)?.salesAmt
                                   ? `₹${outletAmountMap.get(o.outlet)!.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
                                   : '—'}
                               </td>
-                              <td className="py-3 px-4 text-right font-bold text-amber-700">
-                                {formatNum(o.summary.purchase_units)}
-                              </td>
+                              {mode !== 'summary' && (
+                                <td className="py-3 px-4 text-right font-bold text-amber-700">
+                                  {formatNum(o.summary.purchase_units)}
+                                </td>
+                              )}
                               <td className="py-3 px-4 text-right font-semibold text-amber-800 border-r border-slate-100">
                                 {outletAmountMap.get(o.outlet)?.purchAmt
                                   ? `₹${outletAmountMap.get(o.outlet)!.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
                                   : '—'}
                               </td>
-                              {(() => {
+                              {mode !== 'summary' && (() => {
                                 const diff = o.summary.purchase_units - o.summary.total_sales_qty;
                                 return (
                                   <td className={`py-3 px-4 text-right font-bold border-r border-slate-100 ${diff >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
@@ -2253,19 +2281,23 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                         <td className="py-3 px-4 sticky left-0 bg-slate-900 border-r border-slate-700">
                           Grand Total ({filteredOutlets.length} outlets)
                         </td>
-                        <td className="py-3 px-4 text-right font-mono text-emerald-300">
-                          {formatNum(mergedTotals.salesQty)}
-                        </td>
+                        {mode !== 'summary' && (
+                          <td className="py-3 px-4 text-right font-mono text-emerald-300">
+                            {formatNum(mergedTotals.salesQty)}
+                          </td>
+                        )}
                         <td className="py-3 px-4 text-right font-mono text-emerald-200 border-r border-slate-700">
                           {mergedTotals.salesAmt > 0 ? `₹${mergedTotals.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—'}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono text-amber-300">
-                          {formatNum(mergedTotals.purchQty)}
-                        </td>
+                        {mode !== 'summary' && (
+                          <td className="py-3 px-4 text-right font-mono text-amber-300">
+                            {formatNum(mergedTotals.purchQty)}
+                          </td>
+                        )}
                         <td className="py-3 px-4 text-right font-mono text-amber-200 border-r border-slate-700">
                           {mergedTotals.purchAmt > 0 ? `₹${mergedTotals.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—'}
                         </td>
-                        {(() => {
+                        {mode !== 'summary' && (() => {
                           const diff = mergedTotals.purchQty - mergedTotals.salesQty;
                           return (
                             <td className={`py-3 px-4 text-right font-mono border-r border-slate-700 ${diff >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
@@ -2288,25 +2320,27 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
           {/* Outlet Summary KPIs */}
           {activeOutletData && (
             <>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-                <button
-                  type="button"
-                  onClick={() => setSelectedKpiInfo((v) => (v === 'sales_qty' ? null : 'sales_qty'))}
-                  className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
-                    selectedKpiInfo === 'sales_qty' ? 'border-emerald-600 ring-2 ring-emerald-200' : 'border-slate-200'
-                  }`}
-                >
-                  <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
-                    <span>Total Sales Qty</span>
-                    <span className="flex items-center gap-1.5">
-                      <Info className="w-3.5 h-3.5 text-slate-400" />
-                      <TrendingUp className="w-4 h-4 text-emerald-500" />
-                    </span>
-                  </div>
-                  <div className="text-2xl font-bold text-emerald-700 mt-2">
-                    {activeOutletData.summary.total_sales_qty > 0 ? formatNum(activeOutletData.summary.total_sales_qty) : '----'}
-                  </div>
-                </button>
+              <div className={`grid gap-4 ${mode === 'summary' ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'}`}>
+                {mode === 'outlets_qty' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedKpiInfo((v) => (v === 'sales_qty' ? null : 'sales_qty'))}
+                    className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
+                      selectedKpiInfo === 'sales_qty' ? 'border-emerald-600 ring-2 ring-emerald-200' : 'border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
+                      <span>Total Sales Qty</span>
+                      <span className="flex items-center gap-1.5">
+                        <Info className="w-3.5 h-3.5 text-slate-400" />
+                        <TrendingUp className="w-4 h-4 text-emerald-500" />
+                      </span>
+                    </div>
+                    <div className="text-2xl font-bold text-emerald-700 mt-2">
+                      {activeOutletData.summary.total_sales_qty > 0 ? formatNum(activeOutletData.summary.total_sales_qty) : '----'}
+                    </div>
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -2326,24 +2360,26 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                   </div>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setSelectedKpiInfo((v) => (v === 'purch_qty' ? null : 'purch_qty'))}
-                  className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
-                    selectedKpiInfo === 'purch_qty' ? 'border-orange-600 ring-2 ring-orange-200' : 'border-slate-200'
-                  }`}
-                >
-                  <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
-                    <span>Total Purchase Qty</span>
-                    <span className="flex items-center gap-1.5">
-                      <Info className="w-3.5 h-3.5 text-slate-400" />
-                      <Package className="w-4 h-4 text-orange-500" />
-                    </span>
-                  </div>
-                  <div className="text-2xl font-bold text-orange-700 mt-2">
-                    {activeOutletData.summary.purchase_units > 0 ? formatNum(activeOutletData.summary.purchase_units) : '----'}
-                  </div>
-                </button>
+                {mode === 'outlets_qty' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedKpiInfo((v) => (v === 'purch_qty' ? null : 'purch_qty'))}
+                    className={`text-left bg-white border rounded-2xl p-4 shadow-sm transition-all cursor-pointer hover:shadow-md ${
+                      selectedKpiInfo === 'purch_qty' ? 'border-orange-600 ring-2 ring-orange-200' : 'border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
+                      <span>Total Purchase Qty</span>
+                      <span className="flex items-center gap-1.5">
+                        <Info className="w-3.5 h-3.5 text-slate-400" />
+                        <Package className="w-4 h-4 text-orange-500" />
+                      </span>
+                    </div>
+                    <div className="text-2xl font-bold text-orange-700 mt-2">
+                      {activeOutletData.summary.purchase_units > 0 ? formatNum(activeOutletData.summary.purchase_units) : '----'}
+                    </div>
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -2363,7 +2399,7 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                   </div>
                 </button>
 
-                {(() => {
+                {mode === 'outlets_qty' && (() => {
                   const diff = activeOutletData.summary.purchase_units - activeOutletData.summary.total_sales_qty;
                   return (
                     <button
