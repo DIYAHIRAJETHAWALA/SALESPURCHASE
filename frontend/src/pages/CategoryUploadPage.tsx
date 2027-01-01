@@ -92,7 +92,11 @@ const getMatchedSalesForPurchaseItem = (purchItem: ItemRow, outletItems: ItemRow
     .reduce((s, it) => s + it.sales_qty, 0);
 };
 
-export const CategoryUploadPage: React.FC = () => {
+export interface CategoryUploadPageProps {
+  mode?: 'summary' | 'outlets_qty';
+}
+
+export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = 'summary' }) => {
   const { datasets, setDatasets } = useUploadedData();
   // -1 = Merged view, 0+ = individual file tab
   const [activeCategoryIdx, setActiveCategoryIdx] = useState<number>(-1);
@@ -100,7 +104,17 @@ export const CategoryUploadPage: React.FC = () => {
   const [selectedOutlet, setSelectedOutlet] = useState<string>(() =>
     datasets.length > 0 ? '__ALL__' : ''
   );
-  const [selectedItem, setSelectedItem] = useState<string>('__ALL_ITEMS__');
+  const [selectedItem, setSelectedItem] = useState<string>(
+    mode === 'summary' ? '__SUMMARY__' : '__ALL_ITEMS__'
+  );
+  const [outletQuickSearch, setOutletQuickSearch] = useState<string>('');
+  const [outletSearchOpen, setOutletSearchOpen] = useState<boolean>(false);
+
+  React.useEffect(() => {
+    setSelectedItem(mode === 'summary' ? '__SUMMARY__' : '__ALL_ITEMS__');
+    setOutletQuickSearch('');
+    setOutletSearchOpen(false);
+  }, [mode]);
   // Date / period controls
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
@@ -414,7 +428,7 @@ export const CategoryUploadPage: React.FC = () => {
       setActiveCategoryIdx(-1);
       setActiveRawSheetIdx(0);
       setSelectedOutlet('__ALL__');
-      setSelectedItem('__ALL_ITEMS__');
+      setSelectedItem(mode === 'summary' ? '__SUMMARY__' : '__ALL_ITEMS__');
       setItemSearch('');
     } catch (err: any) {
       setError(err?.message || 'Failed to parse Excel file.');
@@ -437,7 +451,7 @@ export const CategoryUploadPage: React.FC = () => {
     if (selectedOutlet !== '__ALL__' && nextData && !nextData.outlets.some((o) => o.outlet === selectedOutlet)) {
       setSelectedOutlet('__ALL__');
     }
-    setSelectedItem('__ALL_ITEMS__');
+    setSelectedItem(mode === 'summary' ? '__SUMMARY__' : '__ALL_ITEMS__');
   };
 
   const normItemKey = (s: string) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -484,17 +498,36 @@ export const CategoryUploadPage: React.FC = () => {
     return activeData.outlets.find((o) => o.outlet === selectedOutlet) || null;
   }, [activeData, selectedOutlet]);
 
+  const instantOutletMatches = useMemo(() => {
+    if (!activeData) return [];
+    const q = outletQuickSearch.trim().toLowerCase();
+    if (!q) return activeData.outlets;
+    const startsWith: OutletData[] = [];
+    const contains: OutletData[] = [];
+    for (const o of activeData.outlets) {
+      const low = o.outlet.toLowerCase();
+      if (low.startsWith(q)) {
+        startsWith.push(o);
+      } else if (low.includes(q)) {
+        contains.push(o);
+      }
+    }
+    return [...startsWith, ...contains];
+  }, [activeData, outletQuickSearch]);
+
   const filteredOutlets = useMemo(() => {
     if (!activeData) return [];
+    const oq = outletQuickSearch.trim().toLowerCase();
     const q = itemSearch.trim();
     return activeData.outlets.filter((o) => {
+      if (oq && !o.outlet.toLowerCase().includes(oq)) return false;
       if (!q) return true;
       return (
         fuzzyMatch(q, o.outlet) ||
         o.items.some((it) => fuzzyMatch(q, it.name, it.size, it.menu_ref))
       );
     });
-  }, [activeData, itemSearch]);
+  }, [activeData, itemSearch, outletQuickSearch]);
 
   const itemMatchesTerm = (it: ItemRow, term: string, termCat: FoodCategory | 'Other'): boolean => {
     const isPurchItem =
@@ -875,8 +908,13 @@ export const CategoryUploadPage: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
             <FileSpreadsheet className="w-7 h-7 text-blue-600" />
-            <span>SP Difference</span>
+            <span>{mode === 'outlets_qty' ? 'All Outlets Qty' : 'SP Difference'}</span>
           </h1>
+          {mode === 'outlets_qty' && (
+            <p className="text-xs text-slate-500 mt-0.5">
+              Outlet-wise Sales &amp; Purchase quantities — compare Sales Items and Purchase Raw Materials
+            </p>
+          )}
         </div>
 
         {/* Upload Button */}
@@ -1249,9 +1287,77 @@ export const CategoryUploadPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Outlet & Item Selectors */}
+            {/* Outlet Search & Selectors */}
             {activeData.outlets.length > 0 && (
-              <div className="flex flex-col md:flex-row md:items-center gap-3">
+              <div className="flex flex-col md:flex-row md:items-center gap-3 flex-wrap">
+                {/* Instant Dynamic Outlet Search */}
+                <div className="relative w-full sm:w-72">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={outletQuickSearch}
+                    onFocus={() => setOutletSearchOpen(true)}
+                    onBlur={() => setTimeout(() => setOutletSearchOpen(false), 180)}
+                    onChange={(e) => {
+                      setOutletQuickSearch(e.target.value);
+                      setOutletSearchOpen(true);
+                    }}
+                    placeholder="Search outlet instantly (e.g. S, Adajan)..."
+                    className="w-full pl-9 pr-8 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  {outletQuickSearch && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOutletQuickSearch('');
+                        setSelectedOutlet('__ALL__');
+                      }}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      title="Clear outlet search"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  {outletSearchOpen && outletQuickSearch.trim().length > 0 && (
+                    <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-40 max-h-72 overflow-y-auto divide-y divide-slate-100">
+                      <div className="px-3 py-1.5 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Matching Outlets ({instantOutletMatches.length})
+                      </div>
+                      {instantOutletMatches.length === 0 ? (
+                        <div className="px-3 py-3 text-xs text-slate-400 text-center">
+                          No outlets match "{outletQuickSearch}"
+                        </div>
+                      ) : (
+                        instantOutletMatches.map((o) => {
+                          const amts = outletAmountMap.get(o.outlet);
+                          const rm = amts && amts.salesAmt > 0 ? `${((amts.purchAmt * 100) / amts.salesAmt).toFixed(2)}%` : 'N/A';
+                          return (
+                            <button
+                              key={o.outlet}
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                setSelectedOutlet(o.outlet);
+                                setOutletQuickSearch(o.outlet);
+                                setOutletSearchOpen(false);
+                                if (mode === 'outlets_qty') {
+                                  setSelectedItem('__ALL_ITEMS__');
+                                }
+                              }}
+                              className="w-full text-left px-3 py-2 hover:bg-blue-50 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                            >
+                              <span className="text-xs font-semibold text-slate-900 truncate">{o.outlet}</span>
+                              <span className="text-[11px] font-mono text-slate-500 shrink-0">
+                                S:{formatNum(o.summary.total_sales_qty)} • P:{formatNum(o.summary.purchase_units)} • {rm}
+                              </span>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                </div>
+
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 whitespace-nowrap">
                     <Store className="w-4 h-4 text-blue-600" />
@@ -1262,12 +1368,12 @@ export const CategoryUploadPage: React.FC = () => {
                     onChange={(e) => {
                       const nextOutlet = e.target.value;
                       setSelectedOutlet(nextOutlet);
-                      if (selectedItem === '__SUMMARY__') {
+                      if (mode === 'outlets_qty' && selectedItem === '__SUMMARY__') {
                         setSelectedItem('__ALL_ITEMS__');
                       }
                       setItemSearch('');
                     }}
-                    className="w-full sm:w-72 px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full sm:w-64 px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="__ALL__">All Outlets ({activeData.outlets.length})</option>
                     {activeData.outlets.map((o) => (
@@ -1278,24 +1384,26 @@ export const CategoryUploadPage: React.FC = () => {
                   </select>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 whitespace-nowrap">
-                    <Layers className="w-4 h-4 text-indigo-600" />
-                    ITEMS:
-                  </label>
-                  <select
-                    value={selectedItem}
-                    onChange={(e) => setSelectedItem(e.target.value)}
-                    className="w-full sm:w-64 px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="__ALL_ITEMS__">RAW MATERIAL</option>
-                    {uniqueItemNames.map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {mode === 'outlets_qty' && (
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                    <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 whitespace-nowrap">
+                      <Layers className="w-4 h-4 text-indigo-600" />
+                      ITEMS:
+                    </label>
+                    <select
+                      value={selectedItem}
+                      onChange={(e) => setSelectedItem(e.target.value)}
+                      className="w-full sm:w-64 px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="__ALL_ITEMS__">RAW MATERIAL</option>
+                      {uniqueItemNames.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -2046,7 +2154,10 @@ export const CategoryUploadPage: React.FC = () => {
                               key={o.outlet}
                               onClick={() => {
                                 setSelectedOutlet(o.outlet);
-                                setSelectedItem('__ALL_ITEMS__');
+                                setOutletQuickSearch(o.outlet);
+                                if (mode === 'outlets_qty') {
+                                  setSelectedItem('__ALL_ITEMS__');
+                                }
                                 setItemSearch('');
                               }}
                               className="hover:bg-blue-50/50 cursor-pointer transition-colors"
@@ -2529,7 +2640,8 @@ export const CategoryUploadPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Search & Filter Controls + Items Table */}
+              {/* Search & Filter Controls + Items Table (All Outlets Qty page only) */}
+              {mode === 'outlets_qty' ? (
               <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
                 <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="relative flex-1 max-w-md">
@@ -2883,6 +2995,23 @@ export const CategoryUploadPage: React.FC = () => {
                 </div>
                 )}
               </div>
+              ) : (
+                <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-sm text-slate-600">
+                    Viewing summary for <span className="font-bold text-slate-900">{activeOutletData.outlet}</span>. Open <span className="font-semibold text-slate-900">All Outlets Qty</span> in the left sidebar to inspect detailed Sales &amp; Purchase item tables.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedOutlet('__ALL__');
+                      setOutletQuickSearch('');
+                    }}
+                    className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer"
+                  >
+                    Back to All Outlets
+                  </button>
+                </div>
+              )}
             </>
           )}
         </>

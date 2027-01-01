@@ -59,6 +59,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => 
 
   const navItems = [
     { id: 'category_upload', label: 'SP Difference', icon: FileSpreadsheet },
+    { id: 'all_outlets_qty', label: 'All Outlets Qty', icon: TableProperties },
     { id: 'factory_page', label: 'Factory (RM Sales)', icon: Factory },
     { id: 'franchise_page', label: 'Franchise (Food & Recipes)', icon: Store },
   ];

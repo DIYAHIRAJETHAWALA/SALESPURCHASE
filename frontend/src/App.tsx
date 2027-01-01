@@ -40,7 +40,9 @@ export function App() {
       case 'franchise_page':
         return <FranchisePage />;
       case 'category_upload':
-        return <CategoryUploadPage />;
+        return <CategoryUploadPage mode="summary" />;
+      case 'all_outlets_qty':
+        return <CategoryUploadPage mode="outlets_qty" />;
       case 'master_merged':
         return <FranchisePage />;
       case 'combined_upload':
