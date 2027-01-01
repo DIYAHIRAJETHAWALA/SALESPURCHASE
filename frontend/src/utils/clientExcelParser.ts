@@ -414,7 +414,40 @@ function parseMatrixOrTabularWorkbook(
       if (hdrIdx !== -1) break;
     }
 
-    if (hdrIdx === -1 || itemCol === -1) continue;
+    if (hdrIdx === -1 || itemCol === -1) {
+      // Fallback: Outlet-wise Total Amount sheet (no Item column — e.g. Row 1: MF groups, Row 2: OUT-xxx outlets, Row 3: Total amounts)
+      let outletRowIdx = -1;
+      for (let r = 0; r < Math.min(8, rows.length - 1); r++) {
+        const row = rows[r] || [];
+        const outCount = row.filter((v) => /\bOUT-\d+\b/i.test(cleanStr(v))).length;
+        if (outCount >= 2) {
+          outletRowIdx = r;
+          break;
+        }
+      }
+      if (outletRowIdx === -1) continue;
+
+      const mfRow = outletRowIdx > 0 ? rows[outletRowIdx - 1] || [] : [];
+      const outletRow = rows[outletRowIdx] || [];
+      const valRow = rows[outletRowIdx + 1] || [];
+      const label = effectiveReportType === 'purchase' ? 'Total Purchase' : 'Total Sales';
+      let inDirectBlock = false;
+      for (let c = 0; c < outletRow.length; c++) {
+        const mfCell = cleanStr(mfRow[c]);
+        if (mfCell) {
+          inDirectBlock = isDirectOrExcluded(mfCell);
+        }
+        const oName = cleanStr(outletRow[c]);
+        if (inDirectBlock || !oName || isDirectOrExcluded(oName) || /\bmf[\s_-]*\d+\b/i.test(oName)) {
+          continue;
+        }
+        const amt = extractNum(valRow[c]);
+        if (amt !== 0) {
+          addRecord(oName, label, 0, amt, 0, effectiveReportType);
+        }
+      }
+      continue;
+    }
 
     const hdrRow = rows[hdrIdx] || [];
     const subRow = rows[hdrIdx + 1] || [];
