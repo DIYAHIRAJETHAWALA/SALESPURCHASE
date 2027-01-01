@@ -430,7 +430,7 @@ function parseMatrixOrTabularWorkbook(
       const mfRow = outletRowIdx > 0 ? rows[outletRowIdx - 1] || [] : [];
       const outletRow = rows[outletRowIdx] || [];
       const valRow = rows[outletRowIdx + 1] || [];
-      const label = effectiveReportType === 'purchase' ? 'Total Purchase' : 'Total Sales';
+      const label = effectiveReportType === 'purchase' ? 'Outlet Purchase' : 'Outlet Sales';
       let inDirectBlock = false;
       for (let c = 0; c < outletRow.length; c++) {
         const mfCell = cleanStr(mfRow[c]);
