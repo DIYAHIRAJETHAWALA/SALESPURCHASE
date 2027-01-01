@@ -2275,42 +2275,47 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                           </tr>
                         ))}
                   </tbody>
-                  {(mode === 'summary' || selectedItem === '__SUMMARY__') && filteredOutlets.length > 0 && (
-                    <tfoot className="bg-slate-900 text-white font-bold text-xs">
-                      <tr>
-                        <td className="py-3 px-4 sticky left-0 bg-slate-900 border-r border-slate-700">
-                          Grand Total ({filteredOutlets.length} outlets)
-                        </td>
-                        {mode !== 'summary' && (
-                          <td className="py-3 px-4 text-right font-mono text-emerald-300">
-                            {formatNum(mergedTotals.salesQty)}
+                  {(mode === 'summary' || selectedItem === '__SUMMARY__') && filteredOutlets.length > 0 && (() => {
+                    const totSales = filteredOutlets.reduce((s, o) => s + o.summary.total_sales_qty, 0);
+                    const totPurch = filteredOutlets.reduce((s, o) => s + o.summary.purchase_units, 0);
+                    const totSalesAmt = filteredOutlets.reduce((s, o) => s + (outletAmountMap.get(o.outlet)?.salesAmt || 0), 0);
+                    const totPurchAmt = filteredOutlets.reduce((s, o) => s + (outletAmountMap.get(o.outlet)?.purchAmt || 0), 0);
+                    const totDiff = totPurch - totSales;
+                    const totRm = totSalesAmt > 0 ? `${((totPurchAmt * 100) / totSalesAmt).toFixed(2)}%` : 'N/A';
+                    return (
+                      <tfoot className="bg-slate-900 text-white font-bold text-xs">
+                        <tr>
+                          <td className="py-3 px-4 sticky left-0 bg-slate-900 border-r border-slate-700">
+                            Grand Total ({filteredOutlets.length} outlets)
                           </td>
-                        )}
-                        <td className="py-3 px-4 text-right font-mono text-emerald-200 border-r border-slate-700">
-                          {mergedTotals.salesAmt > 0 ? `₹${mergedTotals.salesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—'}
-                        </td>
-                        {mode !== 'summary' && (
-                          <td className="py-3 px-4 text-right font-mono text-amber-300">
-                            {formatNum(mergedTotals.purchQty)}
-                          </td>
-                        )}
-                        <td className="py-3 px-4 text-right font-mono text-amber-200 border-r border-slate-700">
-                          {mergedTotals.purchAmt > 0 ? `₹${mergedTotals.purchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—'}
-                        </td>
-                        {mode !== 'summary' && (() => {
-                          const diff = mergedTotals.purchQty - mergedTotals.salesQty;
-                          return (
-                            <td className={`py-3 px-4 text-right font-mono border-r border-slate-700 ${diff >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
-                              {diff > 0 ? `+${formatNum(diff)}` : formatNum(diff)}
+                          {mode !== 'summary' && (
+                            <td className="py-3 px-4 text-right font-mono text-emerald-300">
+                              {formatNum(totSales)}
                             </td>
-                          );
-                        })()}
-                        <td className="py-3 px-4 text-right font-mono text-blue-300 border-r border-slate-700">
-                          {mergedTotals.salesAmt > 0 ? `${((mergedTotals.purchAmt * 100) / mergedTotals.salesAmt).toFixed(2)}%` : 'N/A'}
-                        </td>
-                      </tr>
-                    </tfoot>
-                  )}
+                          )}
+                          <td className="py-3 px-4 text-right font-mono text-emerald-200 border-r border-slate-700">
+                            {totSalesAmt > 0 ? `₹${totSalesAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—'}
+                          </td>
+                          {mode !== 'summary' && (
+                            <td className="py-3 px-4 text-right font-mono text-amber-300">
+                              {formatNum(totPurch)}
+                            </td>
+                          )}
+                          <td className="py-3 px-4 text-right font-mono text-amber-200 border-r border-slate-700">
+                            {totPurchAmt > 0 ? `₹${totPurchAmt.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—'}
+                          </td>
+                          {mode !== 'summary' && (
+                            <td className={`py-3 px-4 text-right font-mono border-r border-slate-700 ${totDiff >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
+                              {totDiff > 0 ? `+${formatNum(totDiff)}` : formatNum(totDiff)}
+                            </td>
+                          )}
+                          <td className="py-3 px-4 text-right font-mono text-blue-300 border-r border-slate-700">
+                            {totRm}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    );
+                  })()}
                 </table>
               </div>
               )}
