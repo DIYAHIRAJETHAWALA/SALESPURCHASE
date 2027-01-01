@@ -267,6 +267,7 @@ export const DEFAULT_OUTLETS = [
     "aliases": [
       "(PAL)-MSR FOODS",
       "PAL (RAJ)\nOUT-071",
+      "PAL (RAJ) OUT-071",
       "PAL (RAJ)"
     ]
   },
@@ -428,9 +429,61 @@ export const DEFAULT_OUTLETS = [
   {
     "official_name": "FATEHGANJ",
     "code": null,
+    "city": "Vadodara",
+    "aliases": [
+      "FATEHGANJ",
+      "Fatehganj \nOUT-072",
+      "Fatehganj OUT-072"
+    ]
+  },
+  {
+    "official_name": "PALANPUR OUT-033",
+    "code": "OUT-033",
     "city": "Surat",
     "aliases": [
-      "FATEHGANJ"
+      "PALANPUR\nOUT-033",
+      "PALANPUR OUT-033",
+      "PALANPUR"
+    ]
+  },
+  {
+    "official_name": "SITANAGAR (Krishna fastfood) OUT-074",
+    "code": "OUT-074",
+    "city": "Surat",
+    "aliases": [
+      "SITANAGAR (Krishna fastfood)\nOUT-074",
+      "SITANAGAR (Krishna fastfood) OUT-074",
+      "SITANAGAR (Krishna fastfood)"
+    ]
+  },
+  {
+    "official_name": "Sangam Char Rasta (New) OUT-073",
+    "code": "OUT-073",
+    "city": "Vadodara",
+    "aliases": [
+      "Sangam Char Rasta (New)\nOUT-073",
+      "Sangam Char Rasta (New) OUT-073",
+      "Sangam Char Rasta (New)"
+    ]
+  },
+  {
+    "official_name": "VASTRAL OUT-076",
+    "code": "OUT-076",
+    "city": "Ahmedabad",
+    "aliases": [
+      "VASTRAL\nOUT-076",
+      "VASTRAL OUT-076",
+      "VASTRAL"
+    ]
+  },
+  {
+    "official_name": "Nikol OUT-057",
+    "code": "OUT-057",
+    "city": "Ahmedabad",
+    "aliases": [
+      "Nikol\nOUT-057",
+      "Nikol OUT-057",
+      "Nikol"
     ]
   },
   {

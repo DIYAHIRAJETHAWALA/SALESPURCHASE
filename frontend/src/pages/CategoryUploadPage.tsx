@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import * as XLSX from 'xlsx';
 import {
   useUploadedData,
   UploadResult,
@@ -31,6 +32,7 @@ import {
   Info,
   Copy,
   Check,
+  Download,
 } from 'lucide-react';
 
 const isJunkItemName = (name: string): boolean => {
@@ -670,6 +672,38 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
         : activeOutletData
         ? [activeOutletData]
         : [];
+
+    if (mode === 'summary') {
+      const sheetRows: Array<Array<string | number>> = [
+        ['Outlet Name', 'Total Sales (₹)', 'Total Purchase (₹)', 'RM %'],
+      ];
+      let totSales = 0;
+      let totPurch = 0;
+      for (const o of summaryOutlets) {
+        const amts = outletAmountMap.get(o.outlet) || { salesAmt: 0, purchAmt: 0 };
+        const sa = Number(amts.salesAmt.toFixed(2));
+        const pa = Number(amts.purchAmt.toFixed(2));
+        const rm = sa > 0 ? `${((pa * 100) / sa).toFixed(2)}%` : 'N/A';
+        sheetRows.push([o.outlet, sa, pa, rm]);
+        totSales += sa;
+        totPurch += pa;
+      }
+      const totRm = totSales > 0 ? `${((totPurch * 100) / totSales).toFixed(2)}%` : 'N/A';
+      sheetRows.push([
+        `Grand Total (${summaryOutlets.length} outlets)`,
+        Number(totSales.toFixed(2)),
+        Number(totPurch.toFixed(2)),
+        totRm,
+      ]);
+
+      const ws = XLSX.utils.aoa_to_sheet(sheetRows);
+      ws['!cols'] = [{ wch: 42 }, { wch: 18 }, { wch: 20 }, { wch: 12 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'SP Difference');
+      XLSX.writeFile(wb, 'SP_Difference_Report.xlsx');
+      return;
+    }
+
     const summary_rows = summaryOutlets.map((o) => {
       const amts = outletAmountMap.get(o.outlet) || { salesAmt: 0, purchAmt: 0 };
       return {
@@ -1012,6 +1046,17 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
             />
           </label>
 
+          {activeData && activeData.outlets.length > 0 && (
+              <button
+                type="button"
+                onClick={handleDownloadExcel}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download Excel</span>
+              </button>
+          )}
+
           {datasets.length > 0 && (
               <button
                 type="button"
@@ -1201,6 +1246,17 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
       {activeData && (
         <>
           {/* File Tabs — Merged first, then each individual file */}
+          {activeData && activeData.outlets.length > 0 && (
+              <button
+                type="button"
+                onClick={handleDownloadExcel}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download Excel</span>
+              </button>
+          )}
+
           {datasets.length > 0 && (
               <button
                 type="button"
