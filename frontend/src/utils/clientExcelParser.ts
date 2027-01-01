@@ -72,7 +72,8 @@ const isDirectOrExcluded = (label: string): boolean => {
     norm.startsWith('total') ||
     norm.startsWith('grand total') ||
     norm.startsWith('mf-') ||
-    norm.startsWith('mf ')
+    norm.startsWith('mf ') ||
+    /\bmf[\s_-]*\d+\b/i.test(label)
   );
 };
 
@@ -453,6 +454,7 @@ function parseMatrixOrTabularWorkbook(
 
       if (
         inDirect ||
+        (sh && isDirectOrExcluded(sh)) ||
         c === priceCol ||
         ['total', 'grand total', 'total qty', 'total quantity', 'total count', 'total amount', 'price', 'rate', 'unit', 'uom', 'product no'].includes(hLow) ||
         ['total', 'total qty', 'total count', 'total amount', 'price', 'rate'].includes(shLow)
