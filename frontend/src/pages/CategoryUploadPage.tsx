@@ -627,12 +627,14 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
 
   const filteredAllOutletItems = useMemo(() => {
     if (!activeData || selectedOutlet !== '__ALL__' || selectedItem === '__SUMMARY__') return [];
+    const oq = outletQuickSearch.trim().toLowerCase();
     const q = itemSearch.trim();
     const selectedCat =
       selectedItem !== '__ALL_ITEMS__' ? getFoodCategory(selectedItem) : 'Other';
     const searchCat = q ? getFoodCategory(q) : 'Other';
     const rows: Array<{ outlet: string; item: ItemRow }> = [];
     for (const o of activeData.outlets) {
+      if (oq && !o.outlet.toLowerCase().includes(oq)) continue;
       for (const it of o.items) {
         const isPurchItem =
           purchaseItemNames.has(normItemKey(it.name)) || it.purchase_packs > 0 || it.purchase_units > 0;
@@ -658,7 +660,7 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
       if (aHasP !== bHasP) return bHasP - aHasP;
       return b.item.purchase_units - a.item.purchase_units || b.item.purchase_packs - a.item.purchase_packs;
     });
-  }, [activeData, selectedOutlet, selectedItem, itemSearch, hideZeroSales, itemTypeFilter]);
+  }, [activeData, selectedOutlet, selectedItem, itemSearch, outletQuickSearch, hideZeroSales, itemTypeFilter]);
 
   const filteredItems = useMemo(() => {
     if (!activeOutletData) return [];
@@ -1420,6 +1422,9 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                     onBlur={() => setTimeout(() => setOutletSearchOpen(false), 180)}
                     onChange={(e) => {
                       setOutletQuickSearch(e.target.value);
+                      if (selectedOutlet !== '__ALL__') {
+                        setSelectedOutlet('__ALL__');
+                      }
                       setOutletSearchOpen(true);
                     }}
                     placeholder="Search outlet instantly (e.g. S, Adajan)..."
