@@ -1371,16 +1371,19 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                 </div>
               )}
 
-              {datasets.length >= 2 && activeCategoryIdx === -1 && (
+              {datasets.length >= 2 && (
                 <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-sm flex flex-wrap items-center gap-3">
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Compare Files for RM %:
+                    Compare Any 2 Excel Files for RM %:
                   </span>
                   <div className="flex items-center gap-2">
                     <label className="text-xs font-semibold text-emerald-700">Sales Excel:</label>
                     <select
                       value={selectedSalesFileIdx}
-                      onChange={(e) => setSelectedSalesFileIdx(e.target.value)}
+                      onChange={(e) => {
+                        setSelectedSalesFileIdx(e.target.value);
+                        setActiveCategoryIdx(-1);
+                      }}
                       className="px-3 py-1.5 text-xs font-semibold border border-emerald-200 rounded-xl bg-emerald-50/50 text-slate-800"
                     >
                       <option value="__ALL__">All Sales Files</option>
@@ -1395,7 +1398,10 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                     <label className="text-xs font-semibold text-amber-700">Purchase Excel:</label>
                     <select
                       value={selectedPurchaseFileIdx}
-                      onChange={(e) => setSelectedPurchaseFileIdx(e.target.value)}
+                      onChange={(e) => {
+                        setSelectedPurchaseFileIdx(e.target.value);
+                        setActiveCategoryIdx(-1);
+                      }}
                       className="px-3 py-1.5 text-xs font-semibold border border-amber-200 rounded-xl bg-amber-50/50 text-slate-800"
                     >
                       <option value="__ALL__">All Purchase Files</option>
