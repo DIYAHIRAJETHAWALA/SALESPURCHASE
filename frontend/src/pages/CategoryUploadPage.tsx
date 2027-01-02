@@ -1017,7 +1017,8 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
           )}
         </div>
 
-        {/* Upload Button */}
+        {/* Upload Button (SP Difference only) */}
+        {mode === 'summary' && (
         <div className="flex flex-col sm:flex-row items-center gap-2">
           {/* Date range toggle */}
           <button
@@ -1114,6 +1115,7 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
             </button>
           )}
         </div>
+        )}
       </div>
 
       {/* Saved Upload History Panel */}
