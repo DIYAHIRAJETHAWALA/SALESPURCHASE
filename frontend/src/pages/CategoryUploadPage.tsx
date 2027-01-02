@@ -1260,61 +1260,65 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
       {/* Loaded Content */}
       {activeData && (
         <>
-          {/* File Tabs — Merged first, then each individual file */}
-          {activeData && activeData.outlets.length > 0 && (
-              <button
-                type="button"
-                onClick={handleDownloadExcel}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer"
-              >
-                <Download className="w-4 h-4" />
-                <span>Download Excel</span>
-              </button>
-          )}
-
-          {datasets.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowHistory((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-sm font-semibold transition-colors cursor-pointer ${
-                  showHistory
-                    ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
-                    : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                <History className="w-4 h-4" />
-                <span>History ({datasets.length})</span>
-              </button>
-          )}
-
-          {datasets.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Merged tab */}
-              <button
-                onClick={() => handleCategorySwitch(-1)}
-                className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors flex items-center gap-1.5 ${
-                  activeCategoryIdx === -1
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                📊 All Files Merged ({datasets.length})
-              </button>
-              {/* Individual file tabs */}
-              {datasets.map((ds, idx) => (
+          {/* File Tabs — Merged first, then each individual file (SP Difference only) */}
+          {mode === 'summary' && (
+            <>
+              {activeData && activeData.outlets.length > 0 && (
                 <button
-                  key={`${ds.filename}-${idx}`}
-                  onClick={() => handleCategorySwitch(idx)}
-                  className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
-                    idx === activeCategoryIdx
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                  type="button"
+                  onClick={handleDownloadExcel}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Excel</span>
+                </button>
+              )}
+
+              {datasets.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowHistory((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-sm font-semibold transition-colors cursor-pointer ${
+                    showHistory
+                      ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
+                      : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
                   }`}
                 >
-                  {ds.category}
+                  <History className="w-4 h-4" />
+                  <span>History ({datasets.length})</span>
                 </button>
-              ))}
-            </div>
+              )}
+
+              {datasets.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Merged tab */}
+                  <button
+                    onClick={() => handleCategorySwitch(-1)}
+                    className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors flex items-center gap-1.5 ${
+                      activeCategoryIdx === -1
+                        ? 'bg-indigo-600 text-white shadow-sm'
+                        : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    📊 All Files Merged ({datasets.length})
+                  </button>
+                  {/* Individual file tabs */}
+                  {datasets.map((ds, idx) => (
+                    <button
+                      key={`${ds.filename}-${idx}`}
+                      onClick={() => handleCategorySwitch(idx)}
+                      className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+                        idx === activeCategoryIdx
+                          ? 'bg-blue-600 text-white shadow-sm'
+                          : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {ds.category}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
           )}
           {/* Food Category Option Bar (Burger, Pizza, Sandwich, Fries, Garlic Bread, Cold Coffee, Cold Chocolate) */}
           {activeData.outlets.length > 0 && (
