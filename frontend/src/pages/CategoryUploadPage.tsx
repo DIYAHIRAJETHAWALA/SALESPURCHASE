@@ -173,6 +173,7 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
   const [itemTypeFilter, setItemTypeFilter] = useState<'all' | 'sales' | 'purchase'>('all');
   const [coreItemsOnly, setCoreItemsOnly] = useState<boolean>(false);
   const [selectedFoodCategory, setSelectedFoodCategory] = useState<'__ALL__' | FoodCategory>('__ALL__');
+  const [excludedFilenames, setExcludedFilenames] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedKpiInfo, setSelectedKpiInfo] = useState<
@@ -194,12 +195,18 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
   // When activeCategoryIdx is -1 → merged view; else show that specific dataset
   const data = activeCategoryIdx >= 0 ? (datasets[activeCategoryIdx] || null) : null;
 
-  // ── Merged data across ALL datasets ──────────────────────────────────────
+  // ── Merged data across selected datasets ─────────────────────────────────
+  const activeMergedDatasets = useMemo(
+    () => datasets.filter((d) => !excludedFilenames.includes(d.filename)),
+    [datasets, excludedFilenames]
+  );
+
   const mergedData = useMemo(() => {
     if (datasets.length === 0) return null;
-    // Collect all outlets across all datasets, merge items by canonical outlet key + item name
+    const sourceDatasets = activeMergedDatasets.length > 0 ? activeMergedDatasets : datasets;
+    // Collect all outlets across selected datasets, merge items by canonical outlet key + item name
     const outletMap = new Map<string, OutletData>();
-    for (const ds of datasets) {
+    for (const ds of sourceDatasets) {
       const dsOutlets: OutletData[] =
         ds.outlets && ds.outlets.length > 0
           ? ds.outlets
@@ -291,9 +298,22 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
             }
           }
         }
-        const cleanItems = (o.items || []).filter(
-          (it) => !isJunkItemName(it.name) && !isOutletLikeName(it.name, knownOutlets)
-        );
+        const cleanItems = (o.items || [])
+          .filter((it) => !isJunkItemName(it.name) && !isOutletLikeName(it.name, knownOutlets))
+          .map((it) => {
+            const low = it.name.replace(/<br\s*\/?>/gi, ' ').replace(/\s+/g, ' ').toLowerCase().trim();
+            if (low.includes('loaded fries') || low.includes('loded fries') || (low.includes('french fries') && low.includes('2 dip'))) {
+              const sQty = it.sales_qty || (it.individual_sales || 0) + (it.combo_sales || 0);
+              return {
+                ...it,
+                name: 'Loaded Fries',
+                individual_sales: sQty,
+                combo_sales: 0,
+                sales_qty: sQty,
+              };
+            }
+            return it;
+          });
         if (outletMap.has(key)) {
           const existing = outletMap.get(key)!;
           // Merge items by item name inside the same outlet
@@ -341,12 +361,12 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
         : 0;
     }
     return {
-      filename: `${datasets.length} files merged`,
-      category: `All Files Merged (${datasets.length})`,
+      filename: `${sourceDatasets.length} of ${datasets.length} files merged`,
+      category: `All Files Merged (${sourceDatasets.length}/${datasets.length})`,
       outlets,
-      raw_sheets: datasets.flatMap(d => d.raw_sheets || []),
+      raw_sheets: sourceDatasets.flatMap(d => d.raw_sheets || []),
     } as unknown as UploadResult;
-  }, [datasets]);
+  }, [datasets, activeMergedDatasets]);
 
   // Active data: merged or single file, filtered to Core 7 Food Items and selected Food Category
   const rawActiveData = activeCategoryIdx === -1 ? mergedData : data;
@@ -1305,22 +1325,51 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                         : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    📊 All Files Merged ({datasets.length})
+                    📊 Merged ({activeMergedDatasets.length}/{datasets.length})
                   </button>
-                  {/* Individual file tabs */}
-                  {datasets.map((ds, idx) => (
-                    <button
-                      key={`${ds.filename}-${idx}`}
-                      onClick={() => handleCategorySwitch(idx)}
-                      className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
-                        idx === activeCategoryIdx
-                          ? 'bg-blue-600 text-white shadow-sm'
-                          : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-                      }`}
-                    >
-                      {ds.category}
-                    </button>
-                  ))}
+                  {/* Individual file tabs with include/exclude checkbox for Merged comparison */}
+                  {datasets.map((ds, idx) => {
+                    const isIncluded = !excludedFilenames.includes(ds.filename);
+                    const isSingleSelected = idx === activeCategoryIdx;
+                    return (
+                      <div
+                        key={`${ds.filename}-${idx}`}
+                        className={`inline-flex items-center rounded-xl border text-sm font-semibold transition-colors ${
+                          isSingleSelected
+                            ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                            : isIncluded
+                            ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                            : 'bg-slate-100 border-slate-200 text-slate-400 opacity-70'
+                        }`}
+                      >
+                        <label
+                          className="pl-3 pr-1.5 py-2 flex items-center cursor-pointer"
+                          title={isIncluded ? 'Included in Merged comparison (click to uncheck)' : 'Excluded from Merged comparison (click to include)'}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isIncluded}
+                            onChange={() => {
+                              setExcludedFilenames((prev) =>
+                                prev.includes(ds.filename)
+                                  ? prev.filter((f) => f !== ds.filename)
+                                  : [...prev, ds.filename]
+                              );
+                              setActiveCategoryIdx(-1);
+                            }}
+                            className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => handleCategorySwitch(idx)}
+                          className="pr-3.5 py-2 text-left cursor-pointer"
+                        >
+                          {ds.category}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </>
@@ -2226,9 +2275,7 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                                     <td colSpan={2} className="py-2.5 px-3">Total ({purchRows.length} rows)</td>
                                     <td className="py-2.5 px-3 text-right font-mono text-amber-300">{formatNum(totalP)}</td>
                                     <td className="py-2.5 px-3"></td>
-                                    <td className={`py-2.5 px-3 text-right font-mono ${diffQty >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
-                                      {diffQty > 0 ? `+${formatNum(diffQty)}` : formatNum(diffQty)}
-                                    </td>
+                                    <td className="py-2.5 px-3"></td>
                                   </tr>
                                 </tfoot>
                               )}
@@ -3168,9 +3215,7 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                                   <td className="py-2.5 px-3">Grand Total ({purchItems.length} items)</td>
                                   <td className="py-2.5 px-3 text-right font-mono text-amber-300">{formatNum(totalP)}</td>
                                   <td className="py-2.5 px-3"></td>
-                                  <td className={`py-2.5 px-3 text-right font-mono ${diffQty >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
-                                    {diffQty > 0 ? `+${formatNum(diffQty)}` : formatNum(diffQty)}
-                                  </td>
+                                  <td className="py-2.5 px-3"></td>
                                 </tr>
                               </tfoot>
                             )}

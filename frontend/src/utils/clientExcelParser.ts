@@ -363,9 +363,16 @@ function parseMatrixOrTabularWorkbook(
   let effectiveReportType: 'sales' | 'purchase' = reportType;
   const outletsMap = new Map<string, Map<string, ItemRow>>();
 
-  const addRecord = (outlet: string, itemName: string, qty: number, amt: number, price: number, kind: 'sales' | 'purchase') => {
+const isLoadedFriesRaw = (label: string): boolean => {
+  const low = label.replace(/<br\s*\/?>/gi, ' ').replace(/\s+/g, ' ').toLowerCase().trim();
+  return low.includes('loaded fries') || low.includes('loded fries') || (low.includes('french fries') && low.includes('2 dip'));
+};
+
+const addRecord = (outlet: string, itemName: string, qty: number, amt: number, price: number, kind: 'sales' | 'purchase') => {
     const oClean = cleanStr(outlet);
-    const iClean = cleanStr(itemName);
+    const rawIClean = cleanStr(itemName);
+    const loadedFries = kind === 'sales' && isLoadedFriesRaw(rawIClean);
+    const iClean = loadedFries ? 'Loaded Fries' : rawIClean;
     if (!oClean || !iClean || isDirectOrExcluded(oClean) || isTotalOrEmpty(iClean)) {
       return;
     }
@@ -384,7 +391,7 @@ function parseMatrixOrTabularWorkbook(
       it.purchase_amount = (it.purchase_amount || 0) + effAmt;
     } else {
       const low = iClean.toLowerCase();
-      if (low.startsWith('(co)') || low.includes('combo')) {
+      if (!loadedFries && (low.startsWith('(co)') || low.includes('combo'))) {
         it.combo_sales += qty;
       } else {
         it.individual_sales += qty;
