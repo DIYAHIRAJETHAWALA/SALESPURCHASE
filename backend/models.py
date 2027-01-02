@@ -319,3 +319,65 @@ class RmStockTransaction(Base):
     tx_date = Column(String(20), nullable=False, index=True)
     ref_note = Column(String(255), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class FoodItemCatalog(Base):
+    __tablename__ = "food_items_catalog"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    name = Column(String(200), unique=True, nullable=False, index=True)
+    category = Column(String(100), nullable=False, index=True)
+    selling_price = Column(Float, nullable=False, default=0.0)
+    description = Column(String(500), nullable=True)
+    flavours_json = Column(Text, nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    combo_components = relationship("ComboComponent", back_populates="food_item")
+
+
+class ComboOffer(Base):
+    __tablename__ = "combo_offers"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    combo_number = Column(Integer, nullable=False, index=True)
+    name = Column(String(255), unique=True, nullable=False, index=True)
+    selling_price = Column(Float, nullable=False, default=0.0)
+    description = Column(String(500), nullable=True)
+    choice_config_json = Column(Text, nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    components = relationship("ComboComponent", back_populates="combo", cascade="all, delete-orphan")
+
+
+class ComboComponent(Base):
+    __tablename__ = "combo_components"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    combo_id = Column(Integer, ForeignKey("combo_offers.id", ondelete="CASCADE"), nullable=False, index=True)
+    food_item_id = Column(Integer, ForeignKey("food_items_catalog.id", ondelete="SET NULL"), nullable=True, index=True)
+    food_item_name = Column(String(200), nullable=False)
+    quantity = Column(Float, nullable=False, default=1.0)
+    unit = Column(String(50), nullable=False, default="pcs")
+    variant_choice = Column(String(150), nullable=True)
+
+    combo = relationship("ComboOffer", back_populates="components")
+    food_item = relationship("FoodItemCatalog", back_populates="combo_components")
+
+
+class ComboSaleEntry(Base):
+    __tablename__ = "combo_sales_entries"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    client_id = Column(String(120), nullable=True, index=True)
+    outlet_name = Column(String(255), nullable=False, index=True)
+    sale_date = Column(String(30), nullable=False, index=True)
+    combo_id = Column(Integer, ForeignKey("combo_offers.id", ondelete="SET NULL"), nullable=True, index=True)
+    combo_name = Column(String(255), nullable=False)
+    quantity = Column(Float, nullable=False, default=1.0)
+    unit_price = Column(Float, nullable=False, default=0.0)
+    total_amount = Column(Float, nullable=False, default=0.0)
+    selected_variants_json = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+

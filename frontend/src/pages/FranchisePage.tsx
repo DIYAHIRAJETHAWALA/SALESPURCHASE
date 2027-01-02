@@ -38,8 +38,9 @@ import { getClientId, clientHeaders } from '../utils/clientId';
 import { useUploadedData } from '../context/UploadedDataContext';
 import { buildFactoryFranchiseFromDatasets, compactDatasetsForSync } from '../utils/clientFactoryFranchise';
 import { RecipeModal } from '../components/RecipeModal';
+import { CombosAndItemReportPanel } from '../components/CombosAndItemReportPanel';
 
-type FranchiseTab = 'outlet_categories' | 'recipes' | 'comparison' | 'entries';
+type FranchiseTab = 'outlet_categories' | 'recipes' | 'combos' | 'item_reports' | 'comparison' | 'entries';
 
 const UNIT_OPTIONS = ['g', 'kg', 'ml', 'L', 'pack', 'piece'] as const;
 
@@ -725,7 +726,31 @@ export const FranchisePage: React.FC = () => {
           <p className="text-sm text-slate-500 max-w-lg mx-auto">
             Upload your Sales &amp; Purchase Excel files in the SP Difference page to view outlet-wise Burger, Sandwich, Fries, Beverages, Pizza &amp; Garlic Bread sales, recipes, and raw materials.
           </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('combos')}
+              className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 cursor-pointer"
+            >
+              Open Combos &amp; Mapping (12)
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('item_reports')}
+              className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 cursor-pointer"
+            >
+              Open Individual Item &amp; Combo Report
+            </button>
+          </div>
         </div>
+      )}
+
+      {!hasData && (activeTab === 'combos' || activeTab === 'item_reports') && (
+        <CombosAndItemReportPanel
+          mode={activeTab}
+          outlets={availableOutlets}
+          selectedOutlet={selectedOutlet}
+        />
       )}
 
       {(hasData || (data?.custom_recipes && data.custom_recipes.length > 0)) && (
@@ -928,6 +953,22 @@ export const FranchisePage: React.FC = () => {
                   }`}
                 >
                   Food Sales &amp; Direct Edit ({filteredFranchise.length})
+                </button>
+                <button
+                  onClick={() => setActiveTab('combos')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    activeTab === 'combos' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Combos &amp; Mapping (12)
+                </button>
+                <button
+                  onClick={() => setActiveTab('item_reports')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    activeTab === 'item_reports' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Individual Item &amp; Combo Report
                 </button>
               </div>
 
@@ -1724,6 +1765,14 @@ export const FranchisePage: React.FC = () => {
                 </div>
               )}
             </div>
+          )}
+
+          {(activeTab === 'combos' || activeTab === 'item_reports') && (
+            <CombosAndItemReportPanel
+              mode={activeTab}
+              outlets={availableOutlets}
+              selectedOutlet={selectedOutlet}
+            />
           )}
         </>
       )}
