@@ -7,7 +7,7 @@ import {
   ItemRow,
 } from '../context/UploadedDataContext';
 import { normalizeOutletStr, resolveCanonicalOutlet, isTotalRowLabel } from '../utils/outletFuzzy';
-import { isCoreFoodItem, CORE_FOOD_CATEGORIES, FoodCategory, getFoodCategory } from '../utils/coreFoodFilter';
+import { isCoreFoodItem, CORE_FOOD_CATEGORIES, FoodCategory, getFoodCategory, getFoodCategories } from '../utils/coreFoodFilter';
 import { fuzzyMatch } from '../utils/fuzzySearch';
 import { parseExcelFileClientSide } from '../utils/clientExcelParser';
 import { clientHeaders } from '../utils/clientId';
@@ -356,7 +356,7 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
     const filteredOutlets = rawActiveData.outlets.map((o) => {
       const items = o.items.filter((it) => {
         if (coreItemsOnly && !isCoreFoodItem(it.name)) return false;
-        if (selectedFoodCategory !== '__ALL__' && getFoodCategory(it.name) !== selectedFoodCategory) {
+        if (selectedFoodCategory !== '__ALL__' && !getFoodCategories(it.name).includes(selectedFoodCategory)) {
           return false;
         }
         return true;
@@ -603,8 +603,8 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
   const itemMatchesTerm = (it: ItemRow, term: string, termCat: FoodCategory | 'Other'): boolean => {
     const isPurchItem =
       purchaseItemNames.has(normItemKey(it.name)) || it.purchase_packs > 0 || it.purchase_units > 0;
-    const itemCat = getFoodCategory(it.name);
-    if (termCat !== 'Other' && itemCat === termCat) {
+    const itemCats = getFoodCategories(it.name);
+    if (termCat !== 'Other' && itemCats.includes(termCat)) {
       if (isPurchItem && it.name.toLowerCase().includes('jain') && !term.toLowerCase().includes('jain')) {
         return false;
       }
@@ -2147,8 +2147,7 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                         const outletSalesByCat = new Map<string, number>();
                         const outletSalesList = new Map<string, Array<{ name: string; qty: number }>>();
                         for (const sr of salesRows) {
-                          const cat = getFoodCategory(sr.item.name);
-                          if (cat !== 'Other') {
+                          for (const cat of getFoodCategories(sr.item.name)) {
                             const ck = `${sr.outlet}__${cat}`;
                             outletSalesByCat.set(ck, (outletSalesByCat.get(ck) || 0) + sr.item.sales_qty);
                           }

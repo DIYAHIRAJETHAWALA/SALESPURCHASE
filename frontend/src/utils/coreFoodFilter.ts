@@ -121,6 +121,71 @@ export function getFoodCategory(rawName: string): FoodCategory | 'Other' {
   return 'Other';
 }
 
+export function getFoodCategories(rawName: string): FoodCategory[] {
+  const low = String(rawName || '')
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/\n/g, ' ')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!low) return [];
+
+  const excluded = [
+    'hot coffee',
+    'hot chocolate',
+    'black coffee cup',
+    'paper glass',
+    'pizza box',
+    'pizza dish',
+    'burger box',
+    'burger dish',
+    'fries bag',
+    'carry bag',
+    'bottle',
+    'water',
+    'parcel charger',
+    'frappe',
+  ];
+  if (excluded.some((ex) => low.includes(ex))) return [];
+
+  // Single non-combo items return their primary category; combos with '+' or '(co)' return ALL matching categories
+  const isComboLike = low.startsWith('(co)') || low.includes('+') || low.includes('combo');
+  if (!isComboLike) {
+    const single = getFoodCategory(rawName);
+    return single === 'Other' ? [] : [single];
+  }
+
+  const cats: FoodCategory[] = [];
+  if (
+    low.includes('burger') ||
+    low.includes('bun') ||
+    low.includes('tikki') ||
+    low.includes('patty')
+  ) {
+    cats.push('Burger');
+  }
+  if (low.includes('pizza') || low.includes('pizz') || low.includes('margherita')) {
+    cats.push('Pizza');
+  }
+  if (low.includes('sandwich') || (low.includes('bread') && !low.includes('garlic bread'))) {
+    cats.push('Sandwich');
+  }
+  if (low.includes('fries') || low.includes('frise')) {
+    cats.push('French Fries');
+  }
+  if (low.includes('garlic bread') || low.includes('garlic brad') || low.includes('garlic loaf')) {
+    cats.push('Garlic Bread');
+  }
+  if (low.includes('coffee') || low.includes('coffe')) {
+    cats.push('Cold Coffee');
+  }
+  if (low.includes('chocolate') || low.includes('choclate') || low.includes('choclet') || low.includes('cocoa')) {
+    cats.push('Cold Chocolate');
+  }
+  return cats;
+}
+
 export function isCoreFoodItem(rawName: string): boolean {
   return getFoodCategory(rawName) !== 'Other';
 }
