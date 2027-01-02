@@ -1070,17 +1070,6 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
             />
           </label>
 
-          {activeData && activeData.outlets.length > 0 && (
-              <button
-                type="button"
-                onClick={handleDownloadExcel}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer"
-              >
-                <Download className="w-4 h-4" />
-                <span>Download Excel</span>
-              </button>
-          )}
-
           {datasets.length > 0 && (
               <button
                 type="button"
