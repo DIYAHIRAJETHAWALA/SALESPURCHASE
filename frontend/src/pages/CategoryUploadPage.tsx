@@ -260,10 +260,34 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
             });
 
       const knownOutlets = new Set(dsOutlets.map((x) => normalizeOutletStr(x.outlet)));
+      const extractOutCode = (s: string) => (s.match(/\bOUT-\d+\b/i)?.[0] || '').toUpperCase();
+      const stripOutCode = (s: string) =>
+        normalizeOutletStr(s.replace(/\b(out|mf)\s*[-_]?\s*\d+\b/gi, ''));
+
       for (const o of dsOutlets) {
         const canonical = resolveCanonicalOutlet(o.outlet);
-        const key = normalizeOutletStr(canonical);
+        let key = normalizeOutletStr(canonical);
         if (!key) continue;
+        if (!outletMap.has(key)) {
+          const curCode = extractOutCode(canonical);
+          const curStripped = stripOutCode(canonical);
+          for (const [existingKey, existingVal] of outletMap.entries()) {
+            const exCode = extractOutCode(existingVal.outlet);
+            const exStripped = stripOutCode(existingVal.outlet);
+            if (curCode && exCode) {
+              if (curCode === exCode) {
+                key = existingKey;
+                break;
+              }
+            } else if (curStripped && exStripped && curStripped === exStripped) {
+              key = existingKey;
+              if (curCode && !exCode) {
+                existingVal.outlet = canonical;
+              }
+              break;
+            }
+          }
+        }
         const cleanItems = (o.items || []).filter(
           (it) => !isJunkItemName(it.name) && !isOutletLikeName(it.name, knownOutlets)
         );
