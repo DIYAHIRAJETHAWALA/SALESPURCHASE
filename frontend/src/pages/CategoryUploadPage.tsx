@@ -173,12 +173,13 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
   const [itemTypeFilter, setItemTypeFilter] = useState<'all' | 'sales' | 'purchase'>('all');
   const [coreItemsOnly, setCoreItemsOnly] = useState<boolean>(false);
   const [selectedFoodCategory, setSelectedFoodCategory] = useState<'__ALL__' | FoodCategory>('__ALL__');
-  const [excludedFilenames, setExcludedFilenames] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedKpiInfo, setSelectedKpiInfo] = useState<
     'sales_qty' | 'sales_amt' | 'purch_qty' | 'purch_amt' | 'qty_diff' | 'rm_pct' | null
   >(null);
+  const [selectedSalesFileIdx, setSelectedSalesFileIdx] = useState<string>('__ALL__');
+  const [selectedPurchaseFileIdx, setSelectedPurchaseFileIdx] = useState<string>('__ALL__');
   const [modalRecipe, setModalRecipe] = useState<{
     recipe: RecipeBomItem | null;
     clickedItemName: string;
@@ -195,18 +196,44 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
   // When activeCategoryIdx is -1 → merged view; else show that specific dataset
   const data = activeCategoryIdx >= 0 ? (datasets[activeCategoryIdx] || null) : null;
 
-  // ── Merged data across selected datasets ─────────────────────────────────
-  const activeMergedDatasets = useMemo(
-    () => datasets.filter((d) => !excludedFilenames.includes(d.filename)),
-    [datasets, excludedFilenames]
-  );
-
+  // ── Merged data across selected Sales + Purchase datasets (or ALL) ───────
   const mergedData = useMemo(() => {
     if (datasets.length === 0) return null;
-    const sourceDatasets = activeMergedDatasets.length > 0 ? activeMergedDatasets : datasets;
+    const isPurchDataset = (d: UploadResult) =>
+      d.report_type === 'purchase' ||
+      d.category === 'purchase' ||
+      d.outlets.some((o) => o.summary.purchase_units > 0 || (o.summary.purchase_amount || 0) > 0);
+
+    let activeDatasets = datasets;
+    if (selectedSalesFileIdx !== '__ALL__' || selectedPurchaseFileIdx !== '__ALL__') {
+      const chosen = new Set<number>();
+      if (selectedSalesFileIdx !== '__ALL__') {
+        const sIdx = Number(selectedSalesFileIdx);
+        if (datasets[sIdx]) chosen.add(sIdx);
+      } else {
+        datasets.forEach((d, i) => {
+          if (!isPurchDataset(d) || d.outlets.some((o) => o.summary.total_sales_qty > 0 || (o.summary.sales_amount || 0) > 0)) {
+            chosen.add(i);
+          }
+        });
+      }
+      if (selectedPurchaseFileIdx !== '__ALL__') {
+        const pIdx = Number(selectedPurchaseFileIdx);
+        if (datasets[pIdx]) chosen.add(pIdx);
+      } else {
+        datasets.forEach((d, i) => {
+          if (isPurchDataset(d)) chosen.add(i);
+        });
+      }
+      activeDatasets = Array.from(chosen)
+        .sort((a, b) => a - b)
+        .map((i) => datasets[i])
+        .filter(Boolean);
+    }
+
     // Collect all outlets across selected datasets, merge items by canonical outlet key + item name
     const outletMap = new Map<string, OutletData>();
-    for (const ds of sourceDatasets) {
+    for (const ds of activeDatasets) {
       const dsOutlets: OutletData[] =
         ds.outlets && ds.outlets.length > 0
           ? ds.outlets
@@ -361,12 +388,12 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
         : 0;
     }
     return {
-      filename: `${sourceDatasets.length} of ${datasets.length} files merged`,
-      category: `All Files Merged (${sourceDatasets.length}/${datasets.length})`,
+      filename: `${activeDatasets.length} files merged`,
+      category: `All Files Merged (${activeDatasets.length})`,
       outlets,
-      raw_sheets: sourceDatasets.flatMap(d => d.raw_sheets || []),
+      raw_sheets: activeDatasets.flatMap(d => d.raw_sheets || []),
     } as unknown as UploadResult;
-  }, [datasets, activeMergedDatasets]);
+  }, [datasets, selectedSalesFileIdx, selectedPurchaseFileIdx]);
 
   // Active data: merged or single file, filtered to Core 7 Food Items and selected Food Category
   const rawActiveData = activeCategoryIdx === -1 ? mergedData : data;
@@ -1325,51 +1352,72 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
                         : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    📊 Merged ({activeMergedDatasets.length}/{datasets.length})
+                    📊 All Files Merged ({datasets.length})
                   </button>
-                  {/* Individual file tabs with include/exclude checkbox for Merged comparison */}
-                  {datasets.map((ds, idx) => {
-                    const isIncluded = !excludedFilenames.includes(ds.filename);
-                    const isSingleSelected = idx === activeCategoryIdx;
-                    return (
-                      <div
-                        key={`${ds.filename}-${idx}`}
-                        className={`inline-flex items-center rounded-xl border text-sm font-semibold transition-colors ${
-                          isSingleSelected
-                            ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                            : isIncluded
-                            ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                            : 'bg-slate-100 border-slate-200 text-slate-400 opacity-70'
-                        }`}
-                      >
-                        <label
-                          className="pl-3 pr-1.5 py-2 flex items-center cursor-pointer"
-                          title={isIncluded ? 'Included in Merged comparison (click to uncheck)' : 'Excluded from Merged comparison (click to include)'}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isIncluded}
-                            onChange={() => {
-                              setExcludedFilenames((prev) =>
-                                prev.includes(ds.filename)
-                                  ? prev.filter((f) => f !== ds.filename)
-                                  : [...prev, ds.filename]
-                              );
-                              setActiveCategoryIdx(-1);
-                            }}
-                            className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => handleCategorySwitch(idx)}
-                          className="pr-3.5 py-2 text-left cursor-pointer"
-                        >
-                          {ds.category}
-                        </button>
-                      </div>
-                    );
-                  })}
+                  {/* Individual file tabs */}
+                  {datasets.map((ds, idx) => (
+                    <button
+                      key={`${ds.filename}-${idx}`}
+                      onClick={() => handleCategorySwitch(idx)}
+                      className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+                        idx === activeCategoryIdx
+                          ? 'bg-blue-600 text-white shadow-sm'
+                          : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {ds.category}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {datasets.length >= 2 && activeCategoryIdx === -1 && (
+                <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-sm flex flex-wrap items-center gap-3">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Compare Files for RM %:
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <label className="text-xs font-semibold text-emerald-700">Sales Excel:</label>
+                    <select
+                      value={selectedSalesFileIdx}
+                      onChange={(e) => setSelectedSalesFileIdx(e.target.value)}
+                      className="px-3 py-1.5 text-xs font-semibold border border-emerald-200 rounded-xl bg-emerald-50/50 text-slate-800"
+                    >
+                      <option value="__ALL__">All Sales Files</option>
+                      {datasets.map((ds, idx) => (
+                        <option key={`s-${ds.filename}-${idx}`} value={String(idx)}>
+                          {ds.filename}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label className="text-xs font-semibold text-amber-700">Purchase Excel:</label>
+                    <select
+                      value={selectedPurchaseFileIdx}
+                      onChange={(e) => setSelectedPurchaseFileIdx(e.target.value)}
+                      className="px-3 py-1.5 text-xs font-semibold border border-amber-200 rounded-xl bg-amber-50/50 text-slate-800"
+                    >
+                      <option value="__ALL__">All Purchase Files</option>
+                      {datasets.map((ds, idx) => (
+                        <option key={`p-${ds.filename}-${idx}`} value={String(idx)}>
+                          {ds.filename}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {(selectedSalesFileIdx !== '__ALL__' || selectedPurchaseFileIdx !== '__ALL__') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedSalesFileIdx('__ALL__');
+                        setSelectedPurchaseFileIdx('__ALL__');
+                      }}
+                      className="text-xs font-semibold text-slate-500 hover:text-slate-800 underline cursor-pointer"
+                    >
+                      Reset to All
+                    </button>
+                  )}
                 </div>
               )}
             </>
