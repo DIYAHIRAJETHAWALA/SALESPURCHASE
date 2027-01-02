@@ -158,6 +158,9 @@ export const CategoryUploadPage: React.FC<CategoryUploadPageProps> = ({ mode = '
     setSelectedItem(mode === 'summary' ? '__SUMMARY__' : '__ALL_ITEMS__');
     setOutletQuickSearch('');
     setOutletSearchOpen(false);
+    if (mode === 'outlets_qty') {
+      setActiveCategoryIdx(-1);
+    }
   }, [mode]);
   // Date / period controls
   const [startDate, setStartDate] = useState<string>('');
